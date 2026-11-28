@@ -8,7 +8,8 @@
       1. Build the isolated test images (compose.test.yml).
       2. Backend tests: pytest against a temporary PostgreSQL database.
       3. Alembic: upgrade a clean database to the head revision.
-      4. Backend lint and type check: Ruff (backend/ruff.toml) and Pyright (backend/pyrightconfig.json).
+      4. Backend lint and type check: Ruff (backend/ruff.toml) and Pyright (backend/pyrightconfig.json),
+         on a copy of backend/ placed in the container with "docker cp".
       5. Frontend: ESLint, Vitest and the Vite production build.
       6. HTTP smoke test: PostgreSQL, MinIO, two backends and the frontend proxy, end to end.
 
@@ -34,12 +35,18 @@ $root = Split-Path -Parent $PSScriptRoot
 $composeFile = Join-Path $root 'compose.test.yml'
 $test = @('compose', '-f', $composeFile)
 $smoke = $test + @('--profile', 'smoke')
-$backendDir = (Join-Path $root 'backend') -replace '\\', '/'
+$backendDir = Join-Path $root 'backend'
+$lintContainer = 'bodega-test-all-lint'
 $results = New-Object System.Collections.Generic.List[object]
 $started = Get-Date
 
-# Pinned like the CI's "pipx run ruff==0.17.4".
-$pythonChecks = "pip install --quiet --disable-pip-version-check --root-user-action=ignore " +
+# The backend is copied into the lint container with "docker cp" instead of a bind mount: Docker
+# Desktop can show a bind-mounted folder as empty (for example on a drive it does not share), and
+# Ruff and Pyright then report success without checking a file. The guard refuses that case.
+# Versions are pinned like the CI's "pipx run ruff==0.17.4".
+$pythonChecks = "test -f app/main.py && test -f ruff.toml && test -f pyrightconfig.json " +
+    "|| { echo 'Backend sources were not copied into the lint container.'; exit 1; }; " +
+    "pip install --quiet --disable-pip-version-check --root-user-action=ignore " +
     "ruff==0.17.4 'pyright[nodejs]==1.1.414' && ruff check --no-cache . && pyright"
 $alembicCheck = 'export DATABASE_URL=$TEST_DATABASE_URL && alembic upgrade head && alembic current | grep -qF ''(head)'''
 
@@ -48,6 +55,12 @@ function Invoke-Docker([string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) {
         throw "docker $($Arguments -join ' ') exited with code $LASTEXITCODE"
     }
+}
+
+function Remove-LintContainer {
+    # Not "docker rm -f name 2>$null": Windows PowerShell 5.1 turns redirected native stderr into errors.
+    $existing = & docker ps -aq --filter "name=^${lintContainer}$"
+    if ($existing) { & docker rm -f $lintContainer | Out-Null }
 }
 
 function Invoke-Step([string]$Name, [scriptblock]$Action) {
@@ -86,8 +99,15 @@ try {
         Invoke-Docker ($test + @('run', '--rm', 'backend-tests', 'sh', '-c', $alembicCheck))
     }
     Invoke-Step 'Backend lint and type check (Ruff, Pyright)' {
-        Invoke-Docker ($test + @('run', '--rm', '--no-deps', '-v', "${backendDir}:/src:ro", '-w', '/src',
-            'backend-tests', 'sh', '-c', $pythonChecks))
+        Remove-LintContainer
+        Invoke-Docker ($test + @('run', '-d', '--rm', '--no-deps', '--name', $lintContainer, '--entrypoint', 'sleep',
+            'backend-tests', '1800'))
+        try {
+            Invoke-Docker @('cp', (Join-Path $backendDir '.'), "${lintContainer}:/src")
+            Invoke-Docker @('exec', '-w', '/src', $lintContainer, 'sh', '-c', $pythonChecks)
+        } finally {
+            Remove-LintContainer
+        }
     }
     Invoke-Step 'Frontend lint, tests and build' { Invoke-Docker ($test + @('run', '--rm', '--no-deps', 'frontend-checks')) }
     Invoke-Step 'HTTP smoke test' {
