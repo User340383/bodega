@@ -261,6 +261,29 @@ def test_owner_isolation_and_drafts_are_excluded(client, monkeypatch):
     assert provider.calls == []
 
 
+def test_deleting_a_confirmed_submission_updates_analysis_and_guidance(client):
+    dates = logged_dates(7)
+    sids = [confirm(client, day, [('Bread', '2')]) for day in dates]
+    extra = confirm(client, dates[-1], [('Bread', '5')])  # A second submission on the latest date.
+    before = analysis(client)['estimates'][0]
+    assert (before['currentTotal'], before['suggestedQty']) == ('19', '19')
+
+    # Deleting one of two submissions on a date keeps the date logged and removes only its sales.
+    assert client.delete(f'/api/v1/submissions/{extra}').status_code == 204
+    after_one = analysis(client)
+    assert after_one['loggedDays'] == 7
+    assert (after_one['estimates'][0]['currentTotal'], after_one['estimates'][0]['suggestedQty']) == ('14', '14')
+
+    # Deleting the only submission on a date removes the date: 6 logged days, no estimate, no advice.
+    provider = use_provider(MockLLMService())
+    assert client.delete(f'/api/v1/submissions/{sids[-1]}').status_code == 204
+    after_two = analysis(client)
+    assert (after_two['status'], after_two['loggedDays']) == ('INSUFFICIENT_HISTORY', 6)
+    assert after_two['estimates'][0]['suggestedQty'] is None
+    assert client.post('/api/v1/guidance', json={}).status_code == 409
+    assert provider.calls == []
+
+
 def test_results_refresh_after_confirmation_and_ignore_snapshots(client):
     dates = logged_dates(7)
     history(client, dates[:6])
