@@ -13,6 +13,10 @@
 
 .item-grid { @apply grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] gap-4; }
 .item-card { @apply min-w-0 rounded-lg border border-line p-[0.7rem] md:p-4; }
+/* NFR-704: with 100 items the page holds about 30,000 nodes. The browser skips painting cards that
+   are off screen until they scroll into view; they stay in the DOM and the accessibility tree.
+   "auto" keeps each card's real height once it has been rendered. */
+.item-card { content-visibility: auto; contain-intrinsic-size: auto 520px; }
 .item-heading { @apply flex flex-wrap items-center justify-between gap-2; }
 .item-heading h4 { @apply m-0 text-[1.1rem] wrap-anywhere; }
 .item-figures { @apply mt-[0.8rem] mb-[0.4rem] flex flex-wrap gap-x-6 gap-y-2; }

@@ -1,4 +1,5 @@
 import { memo, useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import SalesTrendChart from './SalesTrendChart'
 import './ResultsDashboard.css'
 
@@ -136,7 +137,7 @@ export default function ResultsDashboard({ request, revision }) {
       </p>}
 
       {analysis.status === 'NO_DATA' && <p className="results-empty">No sales are saved for these dates yet, so nothing is estimated.{' '}
-        <a className="button-link" href="/capture">Capture sales</a></p>}
+        <Link className="button-link" to="/capture">Capture sales</Link></p>}
       {analysis.status === 'INSUFFICIENT_HISTORY' && <p className="results-empty">
         Log at least {analysis.requiredDays} days of sales to see estimates ({analysis.loggedDays} of {analysis.requiredDays} so far).
         The charts below show confirmed sales only.</p>}

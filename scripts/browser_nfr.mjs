@@ -50,7 +50,10 @@ for (let i = 0; i < TRIALS; i++) {
   await page.waitForSelector('button:has-text("Get restocking advice"):not([disabled])')
   const started = Date.now()
   await page.click('button:has-text("Get restocking advice")')
-  await page.waitForSelector('text=Getting advice', { timeout: 5000 })
+  // The guidance panel's own status line, not a text search: "text=" rescans all ~30,000 nodes on
+  // every poll, which under 4x CPU throttling added about 0.9 s that the owner never sees (in-page
+  // timestamps: click to rendered 13 ms, rendered to painted 39 ms).
+  await page.waitForSelector('.guidance-panel [role=status]', { timeout: 5000 })
   guidanceIndicator.push((Date.now() - started) / 1000)
   await page.waitForSelector('.guidance-result', { timeout: 20000 })
   guidanceOutcome.push((Date.now() - started) / 1000)
