@@ -1,14 +1,19 @@
 """Guidance benchmark for NFR-753: of the guidance the provider words, at least 80% is displayable,
 and no ungrounded wording is ever displayed.
 
-    python -m benchmarks.guidance_benchmark [--provider claude|mock] [--trials 50]
+    python -m benchmarks.guidance_benchmark [--provider claude|mock] [--trials 20]
 
-Protocol (reproducible, synthetic data only):
-- SCENARIOS are ten fixed sales histories that cover what the wording must get right: each trend
-  (UP, DOWN, STABLE and no trend yet), repeating averages, an item with no prior sales, an item that
-  stopped selling, more items than the 150-word budget holds, labels with digits and accents, and
-  the largest allowed quantities. Each request uses the next scenario in turn.
-- --trials defaults to 50, the SRS section 5 minimum used for every other measurement.
+Protocol (reproducible, synthetic data only), following NFR-753 in Milestone 2: "Across 20
+benchmark sales histories with eligible items, 0 displayed guidance texts shall name an item or
+state a quantity not present in the request, and at least 80% of guidance requests shall produce
+guidance that passes the check and is displayed."
+- SCENARIOS are 20 fixed sales histories, each with eligible items, covering what the wording must
+  get right: each trend (UP, DOWN, STABLE and no trend yet), the exact +/-10% thresholds, exactly 7
+  logged days, irregular dates, repeating and small fractional averages, an item with no prior
+  sales, an item that stopped selling, capitalization variants of one item, more items than the
+  150-word budget holds, labels with digits and accents, and the largest allowed quantities.
+- --trials defaults to 20: one guidance request per benchmark history. A larger number cycles
+  through the histories again (useful for repeat runs; NFR-753 itself is the 20-history run).
 - Each request goes through the production path without a database: build_analysis ->
   GuidanceEngine (provider call, grounding, NFR-734 readability) -> the response the dashboard shows.
 - "Displayable" means the response shows the provider's wording (source AI_WORDED).
@@ -32,10 +37,31 @@ from decimal import Decimal
 from app.analysis import AnalysisResponse, build_analysis
 from app.grounding import check_grounding
 from app.guidance import GuidanceEngine, GuidanceResponse, guidance_evidence, select_for_guidance
-from app.llm import DEFAULT_GUIDANCE_MODEL, ClaudeLLMService, MockLLMService
+from app.llm import (DEFAULT_GUIDANCE_MODEL, ClaudeLLMService, MockLLMService, ProviderInvalidOutput,
+                     ProviderNotConfigured, ProviderRefused)
+
+# Exceptions whose message is a fixed reason written in app/llm.py (never provider output).
+_OWN_REASONS = (ProviderInvalidOutput, ProviderRefused, ProviderNotConfigured)
+
+
+class _RecordingProvider:
+    """Passes each call through and remembers why a call failed, so the benchmark can tell a
+    truncated reply (max_tokens) from a refusal or a missing tool call. The engine itself reports
+    all of them as PROVIDER_FAILURE. Only our own fixed reasons are kept; for any other exception
+    (SDK, network) only its type is recorded."""
+
+    def __init__(self, inner):
+        self.inner, self.name, self.failures = inner, inner.name, Counter()
+
+    def generate(self, request):
+        try:
+            return self.inner.generate(request)
+        except Exception as exc:
+            reason = f"{type(exc).__name__}: {exc}" if isinstance(exc, _OWN_REASONS) and str(exc) else type(exc).__name__
+            self.failures[reason] += 1
+            raise
 
 DISPLAYABLE_TARGET = 0.8
-DEFAULT_TRIALS = 50
 AS_OF = date(2026, 4, 30)
 START = AS_OF - timedelta(days=27)
 
@@ -61,7 +87,22 @@ SCENARIOS = {
     "more items than 150 words hold": lambda: _history(14, {f"Item {n}": (str(n), str(n + 1)) for n in range(1, 9)}),
     "labels with digits and accents": lambda: _history(14, {"Coke 2L": ("3", "5"), "Café molido": ("1", "1")}, step=2),
     "largest allowed quantities": lambda: _history(14, {"Flour (lb)": ("99999.99", "99999.99")}),
+    "exactly 7 logged days": lambda: _history(7, {"Tortillas": ("3", "3"), "Cheese": ("1", "0.5")}),
+    "exactly +10% is STABLE": lambda: _history(14, {"Bread": ("10", "11")}),
+    "just past -10% is DOWN": lambda: _history(14, {"Milk": ("10", "8.99")}),
+    "irregular logged dates": lambda: _history(14, {"Rice": ("2", "3"), "Beans": ("4", "4")}, step=2),
+    "small fractional quantities": lambda: _history(14, {"Saffron (g)": ("0.25", "0.5"), "Yeast": ("0.1", "0.1")}),
+    "two items rising": lambda: _history(14, {"Soda": ("5", "9"), "Chips": ("2", "3")}),
+    "three items steady": lambda: _history(14, {"Bread": ("4", "4"), "Milk": ("2", "2.1"), "Eggs": ("6", "6")}),
+    "capitalization variants of one item": lambda: build_analysis(
+        [{"saleDate": AS_OF - timedelta(days=day), "itemName": name, "quantity": Decimal(quantity)}
+         for day in range(14) for name, quantity in ((("bread", " BREAD ", "Bread")[day % 3], "3" if day < 7 else "2"),)],
+        AS_OF, START),
+    "new item next to a falling one": lambda: _history(14, {"Juice": ("0", "4"), "Coffee": ("5", "2")}),
+    "six items at the word budget": lambda: _history(14, {name: ("2", "3") for name in
+                                                          ("Bread", "Milk", "Eggs", "Rice", "Beans", "Sugar")}),
 }
+DEFAULT_TRIALS = len(SCENARIOS)  # NFR-753: one request per benchmark history.
 
 
 def displayed_wording_is_grounded(analysis: AnalysisResponse, response: GuidanceResponse) -> bool:
@@ -81,6 +122,7 @@ def displayed_wording_is_grounded(analysis: AnalysisResponse, response: Guidance
 
 
 def run(provider, trials: int = DEFAULT_TRIALS) -> dict:
+    provider = _RecordingProvider(provider)
     names = list(SCENARIOS)
     displayable = ungrounded_displayed = 0
     rules, per_scenario, displayed = Counter(), {name: Counter() for name in names}, []
@@ -105,6 +147,9 @@ def run(provider, trials: int = DEFAULT_TRIALS) -> dict:
         "displayableRate": round(rate, 3),
         "ungroundedDisplayed": ungrounded_displayed,
         "fallbackRules": dict(rules),
+        # Why provider calls failed, e.g. "ProviderInvalidOutput: guidance output truncated" when the
+        # reply hit max_tokens (1024, M3 9.2); the engine reports all of these as PROVIDER_FAILURE.
+        "providerFailures": dict(provider.failures),
         "perScenario": {name: dict(counts) for name, counts in per_scenario.items()},
         "targets": {"displayableRate": DISPLAYABLE_TARGET, "ungroundedDisplayed": 0},
         "passed": trials > 0 and rate >= DISPLAYABLE_TARGET and ungrounded_displayed == 0,
