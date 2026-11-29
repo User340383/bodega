@@ -87,10 +87,10 @@ From the repository root, with Docker Desktop running:
 
 This is the command that runs the complete automated suite. It runs the same checks as CI, in this order, and stops with a non-zero exit code at the first failure:
 
-1. Backend tests: pytest against a temporary PostgreSQL database.
+1. Backend tests: pytest against a temporary PostgreSQL database, with branch coverage and its gate.
 2. Alembic `upgrade head` on a clean database.
 3. Backend lint and type check: Ruff and Pyright.
-4. Frontend checks: ESLint, Vitest and the Vite production build.
+4. Frontend checks: ESLint, Vitest with branch coverage and its gate, and the Vite production build.
 5. The HTTP smoke test, run against the full test stack.
 
 It prints a pass/fail summary of each step at the end. It needs no API keys and contacts no production service. It runs in the separate `bodega-gabriel-test` Compose project with in-memory databases, and the cleanup at the end removes only that project's containers. Your local application's data is not touched.
@@ -121,6 +121,27 @@ Pyright checks `app/`, `alembic/` and `benchmarks/` against the pinned requireme
 - **To tighten later:** turn a rule back on once its findings are fixed.
 
 The frontend is plain JavaScript with no TypeScript, so its type-level checking comes from ESLint and the production build.
+
+### Branch coverage
+
+Milestone 5-6 requires branch coverage of at least 70% on core modules. Both suites measure branches on their own, never mixed with statement or line coverage, and fail below 70%:
+
+| Suite | Measured by | Gate | Core scope |
+| --- | --- | --- | --- |
+| Backend | pytest-cov 7.1.0 (`--cov=app --cov-branch`) | `backend/tests/coverage_gate.py` | every module in `backend/app` except the two opt-in seed scripts |
+| Frontend | `@vitest/coverage-v8` 5.0.5 (`npm run test:coverage`) | Vitest's branch threshold and `frontend/scripts/coverage-summary.mjs` | every file in `frontend/src` except `main.jsx` and the tests |
+
+Both run in `test-all.ps1` and in CI, through the `backend-tests` and `frontend-checks` services, and print a per-module table in the log.
+- **What fails the build:** branch coverage below 70% across the core modules together.
+- **What is only flagged:** a single module below 70% is named on a `BELOW 70%` line with its missing branches, but does not fail the build yet.
+- **Stricter mode:** add `--per-module` (backend) or `--per-file` (frontend) once every module reaches 70% on its own.
+
+To run them locally without Docker:
+
+```sh
+cd backend && python -m pytest --cov=app --cov-branch --cov-report=json:coverage.json && python tests/coverage_gate.py coverage.json
+cd frontend && npm run test:coverage
+```
 
 ### Manual test checklist
 

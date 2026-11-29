@@ -56,6 +56,11 @@ def test_every_owner_message_meets_nfr_731(name):
     assert ACTION_WORDS.search(text) or name.startswith(("code: Sale date", "code: Text must", "code: Choose")), text  # (b)
 
 
+def test_empty_or_wordless_text_scores_grade_zero_instead_of_dividing_by_zero():
+    for text in ('', '   ', '...', '!?'):
+        assert readability.words(text) == [] and readability.grade(text) == 0.0
+
+
 def test_srs_fixed_phrases_are_kept():
     assert ingestion.MESSAGES["AI_UNAVAILABLE"].startswith("We could not read this right now")  # M3 9.4
     assert ingestion.MESSAGES["UNREADABLE_IMAGE"].startswith("We could not read this photo")  # M3 9.4

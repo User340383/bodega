@@ -13,6 +13,16 @@ from benchmarks.guidance_benchmark import SCENARIOS, main, run
 from app.llm import MockLLMService, MockScenario
 
 
+def test_methodology_is_20_benchmark_histories_with_one_request_each():
+    # Milestone 2 NFR-753: "Across 20 benchmark sales histories with eligible items ..."
+    from benchmarks.guidance_benchmark import DEFAULT_TRIALS
+    assert len(SCENARIOS) == 20 and DEFAULT_TRIALS == 20
+    fingerprints = {build().model_dump_json() for build in SCENARIOS.values()}
+    assert len(fingerprints) == 20  # Twenty different histories, not repeats.
+    report = run(MockLLMService())
+    assert report['trials'] == 20 and all(counts == {'displayable': 1} for counts in report['perScenario'].values())
+
+
 def test_every_scenario_is_eligible_for_guidance():
     for name, build in SCENARIOS.items():
         analysis = build()
@@ -70,6 +80,30 @@ def test_harness_catches_ungrounded_wording_even_if_the_engine_lets_it_through(m
     report = run(MockLLMService(MockScenario.UNSUPPORTED_NUMBER), trials=10)
     assert report['displayable'] == 10
     assert report['ungroundedDisplayed'] == 10 and report['passed'] is False
+
+
+def test_provider_failures_are_told_apart_without_recording_provider_text():
+    from app.llm import ProviderInvalidOutput, ProviderRefused
+
+    class Failing:
+        name = 'failing'
+
+        def __init__(self):
+            self.calls = 0
+
+        def generate(self, request):
+            self.calls += 1
+            if self.calls % 3 == 1:
+                raise ProviderInvalidOutput('guidance output truncated')  # max_tokens reached
+            if self.calls % 3 == 2:
+                raise ProviderRefused
+            raise RuntimeError('SECRET provider detail')
+
+    report = run(Failing(), trials=6)
+    assert report['fallbackRules'] == {'PROVIDER_FAILURE': 6}
+    assert report['providerFailures'] == {'ProviderInvalidOutput: guidance output truncated': 2,
+                                          'ProviderRefused': 2, 'RuntimeError': 2}
+    assert 'SECRET' not in json.dumps(report)
 
 
 def test_real_provider_needs_a_key_and_makes_no_call_without_one(monkeypatch):

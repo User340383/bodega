@@ -1,0 +1,64 @@
+Milestone 5-6 coverage and acceptance verification, 2026-11-29
+Branch diushen/final-coverage-acceptance (stacked on diushen/final-testing-validation, PR #9).
+Windows 10, Docker Desktop 29.9.2 (4 CPUs). All data synthetic. Local measurements, not Render.
+
+1. Branch coverage (COMP 425 Milestone 5-6: "branch coverage still at least 70% on core modules")
+
+   Measured on branches only (covered branches / measured branches), never mixed with statements.
+   Backend: pytest-cov 7.1.0, --cov=app --cov-branch; gate backend/tests/coverage_gate.py.
+   Frontend: @vitest/coverage-v8 5.0.5; Vitest branch threshold plus frontend/scripts/coverage-summary.mjs.
+   Core scope: every backend/app module except seed.py and seed_analysis.py (opt-in dev data);
+   every frontend/src file except main.jsx (mount only) and the tests. Excluded files are still listed.
+
+                              before (existing tests)       after (this branch, Docker)
+   Backend core, branches     91.6%  (471/514)              92.6%  (476/514)
+   Backend core, statements   93.6%                         94.0%
+   Frontend core, branches    87.9%  (608/692)              88.3%  (613/694)
+   Frontend core, statements  93.1%                         93.4%
+
+   Diushen's modules, branch % before -> after: analysis 97.7 -> 100, guidance 100 -> 100,
+   grounding 97.4 -> 100, llm 96.9 -> 100, readability 75.0 -> 87.5 (line 29 is unreachable, see
+   below); ResultsDashboard 93.1 -> 94.3, SalesTrendChart 92.7 -> 94.7, chartValues 93.8 -> 93.8,
+   AnalysisPage 0% statements -> 100%.
+
+   Core modules below 70% on their own (named by the gates on every run; owners):
+     backend/app/storage.py   43.8%  Gabriel  missing 33->34/35, 39->40/41, 79->80/81, 106->107/108, 151->152
+     backend/app/vision.py    69.2%  Jose     missing 241->242/243, 243->244/247, 244->243/245, 262->263, 264->265
+     frontend/src/auth/session.js      65.0%  Luis
+     frontend/src/auth/useAuth.js      50.0%  Luis
+     frontend/src/pages/DraftsPage.jsx 65.4%  Gabriel
+     frontend/src/pages/ReviewPage.jsx 60.0%  Gabriel
+   Enforcement: the build fails below 70% for the core modules together. --per-module (backend) or
+   --per-file (frontend) makes each module a hard requirement once these are fixed.
+   Finding: readability.py line 28-29 (`count == 0` after a word ending in "le") cannot be true,
+   because "le" always contains a vowel group. Dead branch; cleanup suggested to its owner.
+
+2. Full suite, .\scripts\test-all.ps1 (Docker): exit 0, "All checks passed."
+   Final run: backend 716 passed, 1 skipped (Dockerfile guard; CI runs it); frontend 138 passed
+   (10 files). Baseline before this branch: 695 and 133. Ruff 0 findings, Pyright 0 errors on real files.
+   Alembic upgrade head on a clean database: passed. HTTP smoke: PASS.
+   Issues found and fixed on the way: Ruff B023 in a new test (lint step caught it); a ManualEntry
+   test took 5.08 s under coverage instrumentation against Vitest's 5 s default (testTimeout 15 s).
+
+3. NFR-703 (prodcheck.py, 5,000 records, 50 refreshes, 10 concurrent sessions; M2 section 5
+   "normal load" applies to NFR-703): p95 5.416 s, median 4.185 s. FAIL (<= 3.0 s).
+   No change since PR #9: Gabriel's batched snapshot write and Luis's worker setup are not on main.
+
+4. NFR-704/705 (browser_nfr.mjs, Edge, 4G, CPU 4x, 50 trials, 5,000 records / 100 items):
+                                  before lazy tables       after lazy tables
+   NFR-704 dashboard p95          3.153 s, 2.863 s         2.881 s, 2.663 s     (limit 3.0)
+   NFR-705 guidance indicator p95 0.616 s, 0.520 s         0.461 s, 0.376 s     (limit 1.0)
+   NFR-705 guidance outcome p95   1.947 s, 2.049 s         2.014 s, 1.463 s     (limit 16)
+   Page DOM with 100 items: 29,559 nodes -> 15,047 (the exact-values table is built when opened).
+   NFR-704 passes but with a thin margin on this host; one run before the change was 3.153 s.
+
+5. NFR-732 (browser_a11y.mjs): 17/17 passed, 0 axe WCAG 2.0/2.1 A/AA violations, after the change.
+
+6. NFR-761 and end-to-end (browser_engines.mjs in mcr.microsoft.com/playwright:v1.49.1-noble):
+   5/5 configurations, 40/40 steps, 0 page errors (Chromium 131, Firefox 132, WebKit 18.2,
+   Pixel 7 and iPhone 14 emulation). New steps: 7 days of manual sales -> card shows average 3.0
+   and suggested stock 21 -> advice with a source label and stock notice; empty dashboard ->
+   "Capture sales" -> /capture, still signed in.
+
+7. NFR-753: NOT RUN (no AI_API_KEY). The benchmark now follows M2 exactly: 20 benchmark sales
+   histories, one request each; it also records why provider calls failed (e.g. truncation).
