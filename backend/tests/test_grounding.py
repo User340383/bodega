@@ -181,6 +181,17 @@ def test_an_injected_item_name_cannot_turn_rejected_wording_into_verified_advice
     assert result.items[0].message == template_message(build_analysis(records, AS_OF, START).estimates[0])
 
 
+def test_a_blank_message_is_an_invalid_reply():
+    assert check_grounding(provider_reply('   \n\t '), (BREAD,)).failed_rule == 'INVALID_SCHEMA'
+
+
+def test_character_limit_applies_even_within_the_word_limit():
+    # 26 allowed words: under the 40-word rule, but about 290 characters, over the 240-character rule.
+    message = 'Bread: plan 28 units. ' + 'restocking ' * 26
+    assert len(message.split()) <= 40 and len(message) > 240
+    assert check_grounding(provider_reply(message), (BREAD,)).failed_rule == 'MESSAGE_TOO_LONG'
+
+
 def test_fabricated_price_with_digits_is_rejected():
     assert check_grounding(provider_reply('Bread: plan 28 units at 3.50 each.'), (BREAD,)).failed_rule == 'UNSUPPORTED_NUMBER'
 

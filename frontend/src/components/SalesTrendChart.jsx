@@ -45,6 +45,9 @@ function barPath(x, width, top, bottom) {
 
 export default function SalesTrendChart({ itemName, series }) {
   const [active, setActive] = useState(null)
+  // NFR-704: the exact-values table is built when its section is opened. With 100 items the closed
+  // tables were about half of the page's ~30,000 nodes; a closed <details> is not read out anyway.
+  const [tableOpen, setTableOpen] = useState(false)
   const geometry = buildGeometry(series)
   const hasAverage = series.some(point => point.movingAverage !== null)
   const hasAbsence = series.some(point => !point.observed)
@@ -89,9 +92,9 @@ export default function SalesTrendChart({ itemName, series }) {
         {hasGap && <li><span className="key key-gap" aria-hidden="true" />Calendar dates not logged (unknown, not zero)</li>}
       </ul>
     </> : <p className="chart-unavailable">These values are too large or too small to plot accurately. The table below has the exact figures.</p>}
-    <details>
+    <details onToggle={event => setTableOpen(event.currentTarget.open)}>
       <summary>Exact daily values for {itemName}</summary>
-      <div className="table-scroll"><table>
+      {tableOpen && <div className="table-scroll"><table>
         <caption className="sr-only">Daily values for {itemName}</caption>
         <thead><tr><th>Logged date</th><th>Confirmed sales</th><th>7-date average</th><th>Unlogged days before</th></tr></thead>
         <tbody>{series.map(point => <tr key={point.date}>
@@ -100,7 +103,7 @@ export default function SalesTrendChart({ itemName, series }) {
           <td>{exactAverage(point)}</td>
           <td>{point.calendarDaysSkipped}</td>
         </tr>)}</tbody>
-      </table></div>
+      </table></div>}
     </details>
   </div>
 }

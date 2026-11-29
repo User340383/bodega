@@ -6,11 +6,13 @@
     Runs the same checks as the CI workflow (.github/workflows/ci.yml), in Docker, in this order:
 
       1. Build the isolated test images (compose.test.yml).
-      2. Backend tests: pytest against a temporary PostgreSQL database.
+      2. Backend tests: pytest against a temporary PostgreSQL database, with branch coverage of
+         app/ and the core-module gate (backend/tests/coverage_gate.py, at least 70% branches).
       3. Alembic: upgrade a clean database to the head revision.
       4. Backend lint and type check: Ruff (backend/ruff.toml) and Pyright (backend/pyrightconfig.json),
          on a copy of backend/ placed in the container with "docker cp".
-      5. Frontend: ESLint, Vitest and the Vite production build.
+      5. Frontend: ESLint, Vitest with branch coverage and its gate (at least 70% branches), and
+         the Vite production build.
       6. HTTP smoke test: PostgreSQL, MinIO, two backends and the frontend proxy, end to end.
 
     It stops at the first failure and exits with a non-zero code. Everything runs in the separate

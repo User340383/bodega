@@ -71,6 +71,23 @@ def test_unusable_replies_fall_back_to_standard_advice(content, stop_reason):
     assert result.items[0].message.startswith('Bread: you sold about 4.0 per logged day')
 
 
+def test_tool_input_delivered_as_json_text_is_parsed_and_grounded():
+    # Some SDK paths and proxies hand the tool input over as a JSON string instead of a dict.
+    message = 'Bread: you sold about 4.0 per logged day over your last 7 logged days. Consider having 28 on hand.'
+    as_text = SimpleNamespace(type='tool_use', name='write_guidance',
+                              input=json.dumps({'items': [{'itemName': 'Bread', 'suggestedQty': '28', 'message': message}]}))
+    client, _ = fake_client([as_text])
+    result = GuidanceEngine(ClaudeLLMService('key', client=client)).generate(analysis())
+    assert (result.source, result.groundingPassed, result.items[0].message) == ('AI_WORDED', True, message)
+
+
+def test_tool_input_that_is_not_json_text_falls_back_to_standard_advice():
+    broken = SimpleNamespace(type='tool_use', name='write_guidance', input='{"items": [')
+    client, _ = fake_client([broken])
+    result = GuidanceEngine(ClaudeLLMService('key', client=client)).generate(analysis())
+    assert (result.source, result.groundingPassed, result.failedRule) == ('TEMPLATE', False, 'PROVIDER_FAILURE')
+
+
 def test_refusal_is_raised_before_content_is_read():
     client, _ = fake_client([], 'refusal')
     with pytest.raises(ProviderRefused):
