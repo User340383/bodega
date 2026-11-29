@@ -20,12 +20,14 @@ services:
     depends_on:
       postgres-test:
         condition: service_healthy
-    command: ["python", "-m", "pytest", "-q", "-ra"]
+    # Branch coverage of app/ is measured on every run; tests/coverage_gate.py prints branch coverage
+    # per module and fails below 70% on the core modules (COMP 425 Milestone 5-6).
+    command: ["sh", "-c", "python -m pytest -q -ra --cov=app --cov-branch --cov-report=json:/tmp/coverage.json && python tests/coverage_gate.py /tmp/coverage.json"]
   frontend-checks:
     build:
       context: ./frontend
       target: dev
-    command: ["sh", "-c", "npm run lint && npm test && npm run build"]
+    command: ["sh", "-c", "npm run lint && npm run test:coverage && npm run build"]
 
   # Smoke stack (M3 8.5): real PostgreSQL and S3 (MinIO) on tmpfs, two backends on one database.
   # backend-smoke has no AI provider (the outage path, NFR-722) and is reached through the SPA's
