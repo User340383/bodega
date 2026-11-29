@@ -150,9 +150,9 @@ All timings follow the SRS 5 rule: at least 50 trials, the 95th percentile, and 
 |---|---|---|
 | NFR-701 | V | `prodcheck.py`: 50 invalid submissions over 10 concurrent sessions, production image: **p95 0.051 s** (≤ 2.0) |
 | NFR-702 | V | `browser_nfr.mjs`: 50 trials of 50-row drafts in Edge on the 4G profile: **p95 0.087 s** after the AI response (≤ 8.0). The AI was the mock, which the SRS allows ("stubbed AI response"). |
-| NFR-703 | V | `prodcheck.py`: 50 refreshes at 5,000 records over 10 concurrent sessions: **p95 2.389 s** (≤ 3.0); single-session p95 0.159 s. Analysis also writes the SD-03 snapshots on every refresh. **Risk: little headroom on a small Render CPU.** |
-| NFR-704 | V | 50 dashboard opens, 5,000 records / 100 items; 10/5 Mbps, 100 ms, CPU 4×, cache off: **p95 1.323 s** (≤ 3.0; max 1.353 s). Emulated network and phone, not a physical phone. |
-| NFR-705 | V | Indicators p95 0.068 s (extraction) and 0.598 s (guidance; one outlier at 1.208 s) (≤ 1.0); guidance outcome p95 0.659 s (≤ 16); 61 s / 15 s deadlines asserted |
+| NFR-703 | **P** | 2026-11-28 on a 4-CPU Docker host: **fails**, p95 4.252–5.865 s over three runs (≤ 3.0; `main` measured 13.843 s on the same host). `build_analysis` is now 7× faster. The remaining time is the snapshot rewrite, JSON encoding and one server process; see `verification/final-validation-2026-11-28.txt`. The earlier p95 2.389 s was on a different machine. **Needs the Render measurement.** |
+| NFR-704 | V | 2026-11-28: 50 dashboard opens, 5,000 records / 100 items; 10/5 Mbps, 100 ms, CPU 4×, cache off: **p95 2.592 s** (≤ 3.0); `main` p95 2.957 s on the same host. Emulated network and phone, not a physical phone. |
+| NFR-705 | V | 2026-11-28: indicators p95 0.193 s (extraction) and 0.474 s (guidance) (≤ 1.0); guidance outcome p95 1.662 s (≤ 16); 61 s / 15 s deadlines asserted |
 | NFR-711 | P | HSTS on API and nginx (tested). **TLS 1.2+ and the HTTP→HTTPS redirect need the deployed Render service.** |
 | NFR-712 | V | gitleaks: 0 leaks in all commits and branches, the working tree, and the built browser bundle; CI runs both |
 | NFR-713 | V | `test_grounding`, `test_llm_provider` (payload inspected) |
@@ -171,10 +171,10 @@ All timings follow the SRS 5 rule: at least 50 trials, the 95th percentile, and 
 | NFR-733 | **B** | Needs 5 first-time participants |
 | NFR-734 | V | Displayed advice ≤ 150 words and grade ≤ 8 for any number of items: the items with the highest suggested stock that fit; AI wording over the limits is withheld. Tested in `test_readability`. |
 | NFR-751, NFR-752 | **B** | The harness is ready (`benchmarks/`). It needs an authorized key and the benchmark photos; the SRS asks for 30 photos and 20 messages, and no real sales-log photos exist in the repository or workspace. |
-| NFR-753 | P | "0 ungrounded displayed" is enforced and tested; "≥ 80% displayable" needs the real provider |
+| NFR-753 | P | "0 ungrounded displayed" is enforced and tested. "≥ 80% displayable" needs the real provider: `python -m benchmarks.guidance_benchmark --provider claude` (50 requests over 10 synthetic scenarios, with an independent re-check of displayed wording) is ready and tested, but has **not been run: no key**. |
 | NFR-761 | P | Core workflow (sign-in, manual entry, capture → review → confirm, history, dashboard, delete-all) plus layout passes in **Chromium 131, Firefox 132, WebKit 18.2** and Android/iPhone emulation (`docs/verification/NFR-761-browser-engines.txt`). Edge (Chromium) on Windows runs the NFR-70x timings. **Branded Chrome/Safari/Firefox desktop releases and physical Android 10+/iOS 16+ devices were not tested.** |
 
-**17 V, 4 P, 5 B.**
+**16 V, 5 P, 5 B** (NFR-703 moved from V to P on 2026-11-28).
 
 ## 3. Milestone 3 design conformance
 
@@ -226,3 +226,4 @@ Evidence files:
 | `docs/verification/NFR-70x-browser-timings.txt` | 4G browser timings, 50 trials |
 | `docs/verification/NFR-761-browser-engines.txt` | Workflow in 3 engines and 2 device emulations |
 | `docs/verification/NFR-732-accessibility.txt` | axe and layout results per page and width |
+| `docs/verification/final-validation-2026-11-28.txt` | Final validation: NFR-703 before/after and experiments, NFR-702/704/705 timings against `main`, NFR-732 17/17, NFR-761 5/5 |

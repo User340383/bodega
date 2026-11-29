@@ -127,6 +127,17 @@ def select_for_guidance(eligible: list[ItemEstimate]) -> list[ItemEstimate]:
     return chosen
 
 
+def guidance_evidence(selected: list[ItemEstimate]) -> tuple[ItemEvidence, ...]:
+    """The calculated figures, and nothing else, that the provider receives and grounding checks
+    against (NFR-713). Shared with benchmarks/guidance_benchmark.py so both use the same evidence."""
+    return tuple(ItemEvidence(
+        itemName=estimate.itemName, suggestedQty=_text(estimate.suggestedQty),
+        currentAverage=_text(estimate.currentAverage), previousAverage=_text(estimate.previousAverage),
+        trend=estimate.trend, changePercent=_text(estimate.changePercent),
+        windowLoggedDays=estimate.windowLoggedDays, averageOneDecimal=estimate.currentAverageDisplay,
+    ) for estimate in selected)
+
+
 class GuidanceEngine:
     def __init__(self, provider: WordingProvider, timeout_seconds: float = PROVIDER_TIMEOUT_SECONDS):
         self._provider = provider
@@ -138,12 +149,7 @@ class GuidanceEngine:
         if not eligible:
             return self._response(analysis, "INSUFFICIENT_HISTORY", [], "INSUFFICIENT_HISTORY", provider_called=False)
 
-        evidence = tuple(ItemEvidence(
-            itemName=estimate.itemName, suggestedQty=_text(estimate.suggestedQty),
-            currentAverage=_text(estimate.currentAverage), previousAverage=_text(estimate.previousAverage),
-            trend=estimate.trend, changePercent=_text(estimate.changePercent),
-            windowLoggedDays=estimate.windowLoggedDays, averageOneDecimal=estimate.currentAverageDisplay,
-        ) for estimate in eligible)
+        evidence = guidance_evidence(eligible)
 
         raw, rule = self._call_provider(WordingRequest(_instructions(), evidence))
         messages = None

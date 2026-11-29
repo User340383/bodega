@@ -1,0 +1,46 @@
+Final validation run, 2026-11-28, branch diushen/final-testing-validation (from main 886814f)
+Machine: Windows 10, Docker Desktop 29.9.2 (4 CPUs, 6 GB), Microsoft Edge (Chromium) for browser timings.
+All data synthetic. Local Docker measurements, not the Render deployment.
+
+1. NFR-703 analysis, 5,000 records, 10 concurrent sessions, 50 trials (scripts/prodcheck.py,
+   compose.prodcheck.yml, one uvicorn process as in production). Limit: p95 <= 3.0 s.
+
+   main (886814f)                            p95 13.843 s   median 7.022 s   FAIL
+   this branch, run 1                        p95  4.369 s   median 3.277 s   FAIL
+   this branch, run 2                        p95  5.865 s   median 3.381 s   FAIL
+   this branch, run 3                        p95  4.252 s   median 3.065 s   FAIL
+   experiment: this branch + 2 workers       p95  3.424 s   median 2.519 s   FAIL
+     (command override with --workers 2, not committed)
+
+   Per request, inside the API container (median of 8, single session, this branch):
+     fetch 46 ms, build_analysis 110 ms, snapshot rewrite 93 ms, JSON encoding 91 ms.
+   build_analysis alone, 5,000 records / 100 items: 0.839 s on main, 0.116 s on this branch;
+   identical responses on 300 random datasets.
+   Snapshot rewrite experiment (no file changed): 100 single INSERTs 183.4 ms, one executemany 64.6 ms.
+
+2. Browser timings (scripts/browser_nfr.mjs): 4G profile 10/5 Mbps, 100 ms RTT, CPU 4x, cache off,
+   412x915, 50 trials each, 5,000 records / 100 items.
+
+                                         main frontend   this branch   limit
+   NFR-704 dashboard render p95            2.957 s        2.592 s      3.0 s
+   NFR-705 guidance indicator p95          1.394 s *      0.474 s      1.0 s
+   NFR-705 guidance outcome p95            1.853 s        1.662 s     16.0 s
+   NFR-702 50 draft rows p95               0.329 s        0.286 s      8.0 s
+   NFR-705 extraction indicator p95        0.245 s        0.193 s      1.0 s
+   Page errors                             0              0
+
+   * Measured with the old "text=Getting advice" selector, which rescans ~30,000 nodes per poll.
+     In-page timestamps on the same build: click -> indicator rendered 13 ms, rendered -> painted
+     39 ms (median of 10). The branch waits for the guidance panel's status element instead.
+   The NFR-704 gain comes from content-visibility: auto on item cards (painting of off-screen
+   cards is deferred until they scroll into view).
+
+3. NFR-732 (scripts/browser_a11y.mjs, Edge, axe-core 4.10.1): 17/17 page x width combinations,
+   0 WCAG 2.0/2.1 A/AA violations, no overflow, text >= 16 px, targets >= 44 px.
+
+4. NFR-761 (scripts/browser_engines.mjs in mcr.microsoft.com/playwright:v1.49.1-noble): 5/5
+   (Chromium 131, Firefox 132, WebKit 18.2, Pixel 7 and iPhone 14 emulation), 7/7 workflow
+   steps each, 0 page errors.
+
+5. NFR-753 real Claude wording: NOT RUN. No AI_API_KEY in the environment. Harness ready:
+   python -m benchmarks.guidance_benchmark --provider claude --trials 50

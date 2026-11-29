@@ -14,6 +14,7 @@ from itertools import pairwise
 from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
+from functools import lru_cache
 from typing import Annotated, Literal
 
 import pandas as pd
@@ -130,6 +131,7 @@ def _scaled_text(scaled: int, scale: int) -> str:
     return ("-" if scaled < 0 else "") + text
 
 
+@lru_cache(maxsize=4096)
 def decimal_text(value: Fraction, places: int = 6) -> tuple[str, bool]:
     """Return (text, rounded). Terminating values are exact; others keep `places` decimal
     places and at least `places` significant digits, rounded half-even."""
@@ -209,15 +211,22 @@ def build_analysis(records: Iterable[dict], as_of: date, start: date) -> Analysi
     previous_dates = logged_dates[-TREND_REQUIRED_DAYS:-WINDOW_DAYS] if has_trend else []
     skipped = [0] + [(later - earlier).days - 1 for earlier, later in pairwise(logged_dates)]
 
+    # NFR-703: read each column once as a plain list. Per-cell DataFrame access (column lookup
+    # plus .iloc) dominated the time at 5,000 records; the values are the same Fraction objects.
+    quantities_by_item = matrix.to_dict("list")
+    averages_by_item = moving_averages.to_dict("list")
+    totals_by_item = window_totals.to_dict("list")
+
     estimates = []
     for item_key in matrix.columns:
+        quantities, averages, totals = quantities_by_item[item_key], averages_by_item[item_key], totals_by_item[item_key]
         series = []
         for position, sale_date in enumerate(logged_dates):
-            average = moving_averages[item_key].iloc[position] if position >= WINDOW_DAYS - 1 else None
+            average = averages[position] if position >= WINDOW_DAYS - 1 else None
             average_text, average_rounded = decimal_text(average) if average is not None else (None, False)
             series.append(SeriesPoint(
                 date=sale_date,
-                quantity=decimal_text(matrix[item_key].iloc[position])[0],
+                quantity=decimal_text(quantities[position])[0],
                 observed=(sale_date, item_key) in observed,
                 movingAverage=average_text, movingAverageRounded=average_rounded,
                 calendarDaysSkipped=skipped[position],
@@ -225,11 +234,11 @@ def build_analysis(records: Iterable[dict], as_of: date, start: date) -> Analysi
 
         current = previous = current_total = previous_total = None
         if has_estimate:
-            current_total = window_totals[item_key].iloc[-1]
-            current = moving_averages[item_key].iloc[-1]
+            current_total = totals[-1]
+            current = averages[-1]
         if has_trend:
-            previous_total = window_totals[item_key].iloc[-1 - WINDOW_DAYS]
-            previous = moving_averages[item_key].iloc[-1 - WINDOW_DAYS]
+            previous_total = totals[-1 - WINDOW_DAYS]
+            previous = averages[-1 - WINDOW_DAYS]
 
         current_text, current_rounded = decimal_text(current) if current is not None else (None, False)
         previous_text, previous_rounded = decimal_text(previous) if previous is not None else (None, False)

@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render as renderUnrouted, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import ResultsDashboard from './ResultsDashboard'
+
+// The dashboard links within the app, so it renders inside a router (rerender keeps the wrapper).
+const render = (ui, options) => renderUnrouted(ui, { wrapper: MemoryRouter, ...options })
 import { axisMaximum, chartNumber } from './chartValues'
 
 const point = (day, quantity, movingAverage = null, extra = {}) => ({
@@ -139,6 +143,18 @@ describe('Results dashboard analysis', () => {
     expect(screen.getByRole('link', { name: 'Capture sales' })).toHaveAttribute('href', '/capture')
     expect(screen.queryByText('Check your stock:')).not.toBeInTheDocument()
     expect(await guidanceButton()).toBeDisabled()
+  })
+
+  it('opens Capture inside the app from the empty state, without a page reload', async () => {
+    // A full reload would drop the access code when browser storage is unavailable (auth/session.js).
+    const analysis = { ...baseAnalysis, status: 'NO_DATA', statusMessage: 'No confirmed sales exist in this 28-day period.', loggedDays: 0, currentWindow: null, previousWindow: null, estimates: [] }
+    const user = userEvent.setup()
+    renderUnrouted(<MemoryRouter initialEntries={['/analysis']}><Routes>
+      <Route path="/analysis" element={<ResultsDashboard request={router({ analysis })} revision={0} />} />
+      <Route path="/capture" element={<h1>Capture page</h1>} />
+    </Routes></MemoryRouter>)
+    await user.click(await screen.findByRole('link', { name: 'Capture sales' }))
+    expect(screen.getByRole('heading', { name: 'Capture page' })).toBeInTheDocument()
   })
 
   it('shows insufficient history with confirmed sales only and no provider call', async () => {
