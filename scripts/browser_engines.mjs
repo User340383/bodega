@@ -44,6 +44,13 @@ async function layout(page) {
   })
 }
 
+// The last `count` business dates (APP_TIMEZONE of the prodcheck stack), oldest first, as YYYY-MM-DD.
+function businessDays(count) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santo_Domingo' }).format(new Date())
+  const noon = Date.parse(`${today}T12:00:00Z`)
+  return Array.from({ length: count }, (_, i) => new Date(noon - (count - 1 - i) * 86400000).toISOString().slice(0, 10))
+}
+
 const results = []
 for (const [name, engine, options] of RUNS) {
   const steps = {}
@@ -81,9 +88,33 @@ for (const [name, engine, options] of RUNS) {
     await page.waitForSelector('text=Engine bread')
     await page.waitForSelector('text=Engine milk')
   })
-  await step('results dashboard (UC7, UC9)', async () => {
+  await step('seven days of sales give an estimate and advice (UC7, UC8, UC9; FR-401-406, FR-501)', async () => {
+    // One item on each of the last 7 business days, so its latest 7 logged days are exactly these
+    // whatever else the database holds: average 3.0, suggested stock ceil(3 x 7) = 21.
+    await page.goto(`${WEB}/capture`)
+    await page.click('role=tab[name="Enter manually"]')
+    for (const day of businessDays(7)) {
+      await page.fill('.manual-entry input[type=date]', day)
+      const cells = page.locator('.manual-entry td input')
+      await cells.nth(0).fill('Engine flour'); await cells.nth(1).fill('3'); await cells.nth(2).fill('1.00')
+      await page.click('button:has-text("Save sales")')
+      await page.waitForSelector('text=Sales saved.')
+      await page.click('button:has-text("Enter more sales")')
+    }
     await page.goto(`${WEB}/analysis`)
-    await page.waitForSelector('text=As of')
+    const card = page.locator('article', { has: page.locator('h4', { hasText: /^Engine flour$/ }) })
+    await card.waitFor()
+    // Off-screen cards are painted only when they scroll into view (content-visibility, NFR-704),
+    // so read the figures as the owner would see them: scroll to the card and wait until they are
+    // painted (WebKit renders skipped content on the next frame). Never painted = still a failure.
+    await card.scrollIntoViewIfNeeded()
+    await page.waitForFunction(el => [...el.querySelectorAll('dd')].every(dd => dd.innerText.trim() !== ''),
+      await card.elementHandle(), { timeout: 10000 })
+    const figures = (await card.locator('dd').allInnerTexts()).map(text => text.trim())
+    if (figures[0] !== '21' || figures[1] !== '3.0') throw new Error(`card shows ${JSON.stringify(figures)}`)
+    await page.click('button:has-text("Get restocking advice")')
+    await page.waitForSelector('.guidance-result .stock-notice', { timeout: 20000 })
+    if (!(await page.locator('.guidance-source').innerText()).startsWith('Source:')) throw new Error('advice has no source label')
   })
   const sizes = {}
   await step('layout at this viewport (NFR-732)', async () => {
@@ -100,6 +131,13 @@ for (const [name, engine, options] of RUNS) {
     await page.fill('input[autocomplete=off] >> nth=-1', 'DELETE')
     await page.click('form.confirm-delete button.danger')
     await page.waitForSelector('text=/\\d+ records? deleted/')
+  })
+  await step('empty dashboard leads to Capture, still signed in (FR-602)', async () => {
+    await page.goto(`${WEB}/analysis`)
+    await page.waitForSelector('text=No sales are saved for these dates yet')
+    await page.click('.results-empty a:has-text("Capture sales")')
+    await page.waitForURL(/\/capture$/)
+    await page.waitForSelector('role=heading[name="Capture sales"]')
   })
   results.push({ browser: name, version: browser.version(), steps, layout: sizes, pageErrors: errors })
   await browser.close()

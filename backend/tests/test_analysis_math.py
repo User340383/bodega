@@ -1,5 +1,5 @@
 """Exact analysis math without a database: BaselineAnalyzer with injected records."""
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
 
@@ -29,6 +29,86 @@ def test_required_worked_example():
     assert estimate.trend == 'UP'
     assert _t(estimate.suggestedQty) == '28'
     assert _t(estimate.changePercent) == '100'
+
+
+@pytest.mark.parametrize('value,accepted', [
+    (date(2026, 4, 30), True),      # A Python caller passing a real date.
+    ('2026-04-30', True),
+    ('20260430', False), ('2026-4-30', False), ('2026-04-30T00:00:00', False),
+    (1777507200, False), (None, False),
+])
+def test_iso_date_accepts_only_dates_and_yyyy_mm_dd_text(value, accepted):
+    from pydantic import TypeAdapter, ValidationError
+    from app.analysis import IsoDate
+    adapter = TypeAdapter(IsoDate)
+    if accepted:
+        assert adapter.validate_python(value) == date(2026, 4, 30)
+    else:
+        with pytest.raises(ValidationError):
+            adapter.validate_python(value)
+
+
+def reference_analysis(records):
+    """The M3 5.5 rules written plainly (no pandas, no shortcuts), as an independent oracle."""
+    import math
+    from collections import defaultdict
+    daily = defaultdict(Fraction)
+    for row in records:
+        daily[(row['saleDate'], row['itemName'].strip().casefold())] += Fraction(row['quantity'])
+    dates = sorted({day for day, _ in daily})
+    result = {}
+    def window_total(key, window):
+        return sum((daily.get((day, key), Fraction(0)) for day in window), Fraction(0))
+
+    for key in sorted({item for _, item in daily}):
+        entry = {'current': None, 'previous': None, 'suggested': None, 'trend': 'INSUFFICIENT_DATA'}
+        if len(dates) >= 7:
+            current = window_total(key, dates[-7:]) / 7
+            entry.update(current=current, suggested=math.ceil(current * 7))
+            if len(dates) >= 14:
+                previous = window_total(key, dates[-14:-7]) / 7
+                change = None if previous == 0 else (current - previous) / previous
+                trend = ('UP' if current > 0 else 'STABLE') if change is None else (
+                    'UP' if change > Fraction(1, 10) else 'DOWN' if change < Fraction(-1, 10) else 'STABLE')
+                entry.update(previous=previous, trend=trend)
+        result[key] = entry
+    return result
+
+
+def test_build_analysis_matches_an_independent_reference_on_random_histories():
+    # Guards the NFR-703 optimisation (columnar reads, cached text): any change in a figure fails here.
+    import random
+    rng = random.Random(753)
+    labels = ['Bread', ' bread ', 'BREAD', 'Milk', 'Eggs', 'Café', 'Coke 2L']
+    quantities = ['1', '2.5', '0.01', '99999.99', '3.33', '7', '10.10', '0.25']
+    histories = []
+    for _ in range(200):
+        days = sorted(rng.sample(range(28), rng.randint(0, 28)))
+        histories.append([{'saleDate': START + timedelta(days=d), 'itemName': rng.choice(labels),
+                           'quantity': Decimal(rng.choice(quantities))}
+                          for d in days for _ in range(rng.randint(1, 5))])
+    # Random data rarely lands on a threshold, so the boundaries are added explicitly.
+    dates = logged_dates(14)
+    for earlier, recent in [('10', '11'), ('10', '9'), ('10', '11.01'), ('10', '8.99'), ('0', '1'), ('0', '0.01'), ('3', '0.01')]:
+        histories.append([{'saleDate': day, 'itemName': 'Bread', 'quantity': Decimal(recent if i >= 7 else earlier)}
+                          for i, day in enumerate(dates) if Decimal(recent if i >= 7 else earlier) > 0]
+                         + [{'saleDate': day, 'itemName': 'Milk', 'quantity': Decimal('1')} for day in dates])
+    for records in histories:
+        expected = reference_analysis(records)
+        actual = {e.itemKey: e for e in build_analysis(records, AS_OF, START).estimates}
+        assert set(actual) == set(expected)
+        for key, want in expected.items():
+            got = actual[key]
+            assert got.trend == want['trend']
+            assert (None if got.suggestedQty is None else int(got.suggestedQty)) == want['suggested']
+            if want['current'] is None:
+                assert got.currentAverage is None
+            else:
+                assert Fraction(Decimal(got.currentTotal)) == want['current'] * 7  # Totals are exact.
+                if not got.currentAverageRounded:
+                    assert Fraction(Decimal(got.currentAverage)) == want['current']
+            if want['previous'] is not None:
+                assert Fraction(Decimal(got.previousTotal)) == want['previous'] * 7
 
 
 def test_analyzer_requests_the_inclusive_28_day_bounds():
