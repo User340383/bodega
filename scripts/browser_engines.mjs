@@ -139,6 +139,15 @@ for (const [name, engine, options] of RUNS) {
     await page.waitForURL(/\/capture$/)
     await page.waitForSelector('role=heading[name="Capture sales"]')
   })
+  await step('empty history leads to Capture without a page reload (FR-303)', async () => {
+    await page.goto(`${WEB}/history`)
+    await page.waitForSelector('text=No confirmed sales in these dates.')
+    await page.evaluate(() => { window.__sameDocument = true })  // Lost on a full page load.
+    await page.click('section[aria-labelledby="history-heading"] a:has-text("Capture sales")')
+    await page.waitForURL(/\/capture$/)
+    await page.waitForSelector('role=heading[name="Capture sales"]')
+    if (!(await page.evaluate(() => window.__sameDocument === true))) throw new Error('Capture sales reloaded the page')
+  })
   results.push({ browser: name, version: browser.version(), steps, layout: sizes, pageErrors: errors })
   await browser.close()
 }

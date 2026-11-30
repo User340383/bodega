@@ -107,6 +107,6 @@ export default function DraftReview({ draft, request, onConfirmed }) {
       </fieldset>
     </form>
     {error && <p role="alert">{error} Your draft is retained; you can try again.</p>}
-    {result && <p role="status">Sales saved. {result.recordIds.length} records {result.created ? 'created' : 'already confirmed'}.</p>}
+    {result && <p role="status">Sales saved. {result.recordIds.length} {result.recordIds.length === 1 ? 'record' : 'records'} {result.created ? 'created' : 'already confirmed'}.</p>}
   </section>
 }
