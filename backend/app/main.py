@@ -14,6 +14,7 @@ checks. 401, 404, 409 and 500 keep their M3 4.2 meanings.
 import asyncio
 import json
 import logging
+import os
 from contextlib import asynccontextmanager, suppress
 from datetime import date, timedelta
 from decimal import Decimal
@@ -345,6 +346,16 @@ def health():
     except (psycopg.Error, KeyError, ValueError):
         return JSONResponse(status_code=503, content={"status": "unavailable"})
     return {"status": "ok"}
+
+
+@app.get("/version")
+def version():
+    """The Git commit this image was built from (APP_VERSION build argument), with no access code.
+
+    The post-deploy smoke test waits for this to report the commit it deployed, so it knows the
+    new image is the one answering before it checks anything else (Milestone 6 smoke test).
+    """
+    return {"version": os.getenv("APP_VERSION", "dev")}
 
 
 def _signed_image_url(storage, image_key):

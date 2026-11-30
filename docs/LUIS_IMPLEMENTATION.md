@@ -152,3 +152,23 @@ Reviewed against `WorkDivision.docx` and the final Milestone 3; the full mapping
 - **Changes in your files, for your review:** `backend/Dockerfile` copies `seeds/` (SQL seed script, D-34). `ci.yml` and `compose.test.yml` gain an HTTP Smoke Test job with MinIO and a second backend using the mock provider. `main.py` adds the envelope for unexpected errors (`INTERNAL_ERROR`) and 405, `/sales` paging (D-32), and 400 for every validation error including confirmation (D-30, resolved by team review on 2026-11-11). `DraftsPage.jsx` and `ReviewPage.jsx`: the review page gains "Discard this draft".
 - **Please decide:** add "Lint and Secret Scan" and "HTTP Smoke Test" to the required checks of the ruleset.
 - **2026-11-11:** the focused skip link is now 44 px or larger (D-37). `scripts/prodcheck.py` checks the D-30 status codes and reads `total` from the paged ledger. New `scripts/browser_a11y.mjs` (Edge, axe-core 4.10.1) records the accessibility and layout check that was previously run by hand.
+
+## Milestones 5 and 6 update (2026-11-30)
+
+- **Production runs the CI images.** The Production Images job builds both images once with the commit baked in (`APP_VERSION`). It starts the backend image against a fresh PostgreSQL and checks `/health`, `/version` and the 401, then checks the nginx image. On `main` it pushes both to GHCR as `:<sha>` and `:latest`. `render.yaml` now defines image-backed services `bodega-api` and `bodega-web` (Render cannot convert the old Git-built ones), which share `bodega-db`.
+- **Continuous delivery with a live smoke test.** The deploy job runs `scripts/render_deploy.sh`:
+  - it calls each deploy hook with `imgURL` set to the tested image;
+  - `scripts/deploy_smoke.py` waits until `/version` and `/version.txt` report the new commit, then checks the live app;
+  - if the smoke test fails, it redeploys the previous commit.
+- **New workflows:** `rollback.yml` (manual redeploy of any earlier commit) and `monitor.yml` (hourly uptime smoke test).
+- **New endpoint:** `GET /version`, public, with a test in `test_security.py`.
+- **Quality gates:** the ruleset requires all five checks, including HTTP Smoke Test and Lint and Secret Scan. Branch coverage of at least 70% is enforced in both suites. A new CI step checks that the diagrams embedded in Markdown match their `.mmd` sources (`scripts/sync_diagrams.py`).
+- **Documentation:**
+  - new `docs/deployment.md` and `docs/design.md`;
+  - the README has the live URL and links to the documentation package;
+  - updated diagrams: container, deployment, ERD with the image-deletion outbox, and state;
+  - a draft of the final report Section 3 in `docs/report/`.
+- **NFR-703:** worker processes were investigated and not adopted (see `docs/deployment.md` §11). `prodcheck.py` now seeds all 5,000 records inside the analysis window.
+- **Manual steps for a Render and GitHub admin:**
+  - the one-time switch to the image services (`docs/deployment.md` §9);
+  - upgrading `bodega-db` before its free plan expires around 2026-12-08.

@@ -31,5 +31,11 @@ COPY --from=build /app/dist /usr/share/nginx/html
 RUN chmod +x /docker-entrypoint.d/40-bodega-config.sh \
     && rm -f /etc/nginx/conf.d/default.conf
 
+# The Git commit CI built this image from, served as /version.txt for the post-deploy smoke test.
+ARG APP_VERSION=dev
+RUN echo "$APP_VERSION" > /usr/share/nginx/html/version.txt
+LABEL org.opencontainers.image.source="https://github.com/User340383/bodega"
+LABEL org.opencontainers.image.revision="$APP_VERSION"
+
 EXPOSE 8080
 # nginx's own entrypoint renders the template with $PORT and runs 40-bodega-config.sh before starting.

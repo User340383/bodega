@@ -20,6 +20,13 @@ ENV PORT=8000
 ENV PYTHONPATH=/app
 EXPOSE 8000
 
+# The Git commit CI built this image from; GET /version reports it so the post-deploy smoke test
+# can tell the new image is live. Last, so a new commit does not invalidate the layers above.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+LABEL org.opencontainers.image.source="https://github.com/User340383/bodega"
+LABEL org.opencontainers.image.revision="$APP_VERSION"
+
 # Render injects PORT. `alembic upgrade head` runs in the app lifespan before /health answers (M3 8.5).
 # Proxy headers are NOT trusted wholesale: --forwarded-allow-ips='*' made the left-most,
 # client-controlled X-Forwarded-For entry the client address and let anyone bypass the

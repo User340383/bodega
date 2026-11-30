@@ -30,6 +30,14 @@ server {
         add_header Strict-Transport-Security "max-age=31536000" always; # NFR-711: HTTPS only.
     }
 
+    # The Git commit of this image, read by the post-deploy smoke test. Never the SPA fallback.
+    location = /version.txt {
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000" always; # NFR-711: HTTPS only.
+        try_files $uri =404;
+    }
+
     # Client-side routes (/capture, /review/:id, ...) all load index.html.
     location / {
         add_header Cache-Control "no-cache" always;

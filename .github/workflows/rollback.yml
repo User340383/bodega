@@ -1,0 +1,42 @@
+name: Roll back production
+
+# Manual rollback (Milestone 6: "how to deploy and roll back"). Redeploys the images CI built for an
+# earlier commit on main, then runs the same post-deploy smoke test as a normal deploy.
+# Actions -> "Roll back production" -> Run workflow -> paste the full commit SHA of a good deploy.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Full 40-character commit SHA on main to redeploy (its images must exist in GHCR)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Redeploy an earlier version
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_WEB_URL }}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Redeploy and smoke-test
+        env:
+          VERSION: ${{ inputs.version }}
+          RENDER_DEPLOY_HOOK_BACKEND: ${{ secrets.RENDER_DEPLOY_HOOK_BACKEND }}
+          RENDER_DEPLOY_HOOK_FRONTEND: ${{ secrets.RENDER_DEPLOY_HOOK_FRONTEND }}
+          SMOKE_ACCESS_CODE: ${{ secrets.SMOKE_ACCESS_CODE }}
+          PRODUCTION_API_URL: ${{ vars.PRODUCTION_API_URL }}
+          PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+        run: |
+          export IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          bash scripts/render_deploy.sh "$VERSION"

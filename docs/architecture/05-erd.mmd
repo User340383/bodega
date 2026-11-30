@@ -1,5 +1,8 @@
 erDiagram
-  OWNERS ||--o{ SUBMISSIONS : owns OWNERS ||--o{ BASELINE_ESTIMATES : receives SUBMISSIONS ||--o{ SALES_RECORDS : contains  OWNERS {
+  OWNERS ||--o{ SUBMISSIONS : owns
+  OWNERS ||--o{ BASELINE_ESTIMATES : receives
+  SUBMISSIONS ||--o{ SALES_RECORDS : contains
+  OWNERS {
     uuid id PK
     varchar displayName "max 100"
     timestamptz createdAt
@@ -23,7 +26,7 @@ erDiagram
     uuid submissionId FK "ON DELETE CASCADE"
     int lineNo "1 to 100, UNIQUE with submissionId"
     varchar itemName "1 to 100 chars, trimmed"
-    varchar itemKey "casefolded itemName"
+    varchar itemKey "generated: lower(btrim(itemName)), indexed"
     numeric quantity "NUMERIC(10,2), above 0"
     numeric unitPrice "NUMERIC(12,2), 0 or more"
     varchar source "AI_EXTRACTED or MANUAL"
@@ -42,4 +45,10 @@ erDiagram
     int coverDays "7"
     int suggestedRestockQty "0 or more"
     timestamptz computedAt
+  }
+  IMAGE_DELETION_JOBS {
+    text imageKey PK "outbox: bucket object to delete after commit (D-13)"
+    timestamptz createdAt
+    int attemptCount "retried while storage is down"
+    timestamptz lastAttemptAt "nullable"
   }

@@ -1,7 +1,7 @@
-﻿name: Bodega CI
+name: Bodega CI
 
 # M3 8.5: runs on every pull request to main and every push. Tests and image builds run everywhere;
-# the deploy job runs only for pushes to main, and only after every other job has passed.
+# images are pushed and the deploy job runs only for pushes to main, after every other job has passed.
 on:
   push:
     branches:
@@ -105,6 +105,11 @@ jobs:
             npx -y @mermaid-js/mermaid-cli@11.4.2 -p docs/.mermaid-puppeteer.json -q -i "$f" -o "/tmp/$(basename "$f").svg"
           done
 
+      # docs/design.md, docs/deployment.md and docs/architecture/README.md embed the diagrams so GitHub
+      # shows them inline; every copy must equal the .mmd source rendered above.
+      - name: Embedded diagrams match their sources
+        run: python3 scripts/sync_diagrams.py --check
+
       # NFR-718 regression guard: trusting every proxy header lets clients bypass the rate limit.
       - name: Backend does not trust spoofable proxy headers
         run: |
@@ -118,56 +123,110 @@ jobs:
   production-images:
     name: Production Images
     runs-on: ubuntu-latest
+    # Only this job may push to GHCR, and only on main (see the push step).
+    permissions:
+      contents: read
+      packages: write
+    env:
+      APP_VERSION: ${{ github.sha }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      # Proves the Dockerfiles Render builds still work (Render builds its own copy).
+      # GHCR names must be lower case. These tags are the images Render runs (Milestone 6:
+      # "deployed from your Docker images, the same images your CI pipeline builds").
+      - name: Image names
+        run: |
+          prefix="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          echo "BACKEND_IMAGE=$prefix/bodega-backend:$APP_VERSION" >> "$GITHUB_ENV"
+          echo "FRONTEND_IMAGE=$prefix/bodega-frontend:$APP_VERSION" >> "$GITHUB_ENV"
+          echo "IMAGE_PREFIX=$prefix" >> "$GITHUB_ENV"
+
       - name: Build backend image
-        run: docker build -t bodega-backend:ci ./backend
+        run: docker build --build-arg APP_VERSION="$APP_VERSION" -t "$BACKEND_IMAGE" ./backend
 
       - name: Build frontend image (nginx)
-        run: docker build -t bodega-frontend:ci ./frontend
+        run: docker build --build-arg APP_VERSION="$APP_VERSION" -t "$FRONTEND_IMAGE" ./frontend
+
+      # The production backend image starts with the production CMD, runs its migrations against a
+      # fresh PostgreSQL 16 and answers /health and /version, before it can be pushed.
+      - name: Smoke-test the backend image
+        run: |
+          docker network create prod
+          docker run -d --name db --network prod -e POSTGRES_DB=bodega -e POSTGRES_USER=bodega \
+            -e POSTGRES_PASSWORD=ci-only-password postgres:16
+          docker run -d --name api --network prod -p 8000:8000 \
+            -e DATABASE_URL=postgresql://bodega:ci-only-password@db:5432/bodega \
+            -e APP_ACCESS_CODE=ci-only-access-code -e OWNER_ID=00000000-0000-4000-8000-000000000001 \
+            -e FRONTEND_URL=http://localhost:8080 -e TRUSTED_PROXY_HOPS=1 "$BACKEND_IMAGE"
+          for attempt in $(seq 1 60); do curl -fsS http://localhost:8000/health >/dev/null 2>&1 && break; sleep 2; done
+          curl -fsS http://localhost:8000/health | grep -qx '{"status":"ok"}'
+          curl -fsS http://localhost:8000/version | grep -q "\"$APP_VERSION\""
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/api/v1/sales)" = 401
+
+      - name: Backend logs on failure
+        if: failure()
+        run: docker logs api --tail 200 || true
 
       - name: Smoke-test the frontend image
         run: |
-          docker run -d --name web -e PORT=8080 -e API_BASE_URL=api.example.com -p 8080:8080 bodega-frontend:ci
+          docker run -d --name web -e PORT=8080 -e API_BASE_URL=api.example.com -p 8080:8080 "$FRONTEND_IMAGE"
           for attempt in $(seq 1 20); do curl -fsS http://localhost:8080/ >/dev/null && break; sleep 1; done
           curl -fsS http://localhost:8080/capture | grep -q '<div id="root">'
           curl -fsS http://localhost:8080/config.js | grep -q "apiBaseUrl: 'https://api.example.com'"
           curl -fsSI http://localhost:8080/capture | grep -qi "strict-transport-security"
+          curl -fsS http://localhost:8080/version.txt | grep -qx "$APP_VERSION"
           docker rm -f web
 
       # NFR-712: the code delivered to the browser holds no credentials (SRS 7.3: scan the bundle too).
       - name: Secret-scan the browser bundle
         run: |
-          docker create --name bundle bodega-frontend:ci >/dev/null
+          docker create --name bundle "$FRONTEND_IMAGE" >/dev/null
           docker cp bundle:/usr/share/nginx/html ./bundle
           docker rm bundle >/dev/null
           docker run --rm -v "$PWD/bundle:/bundle:ro" zricethezav/gitleaks:v8.21.2 dir /bundle --redact --no-banner
           ! grep -rqE "sk-ant-|AI_API_KEY|S3_SECRET|APP_ACCESS_CODE" bundle
 
+      # Only images from main are published. Each is tagged with its commit, so any earlier green
+      # commit can be redeployed (rollback.yml); "latest" is what a new Render service starts from.
+      - name: Push images to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for img in "$BACKEND_IMAGE" "$FRONTEND_IMAGE"; do
+            docker push "$img"
+            docker tag "$img" "${img%:*}:latest"
+            docker push "${img%:*}:latest"
+          done
+
+  # Continuous delivery (Milestone 6): every push to main that passes all checks deploys those exact
+  # images, waits until Render serves them, smoke-tests the live app, and rolls back if it fails.
   deploy:
     name: Deploy to Render
     needs: [backend-tests, http-smoke, frontend-checks, static-checks, production-images]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: production
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_WEB_URL }}
     concurrency:
       group: deploy-production
       cancel-in-progress: false
 
     steps:
-      - name: Trigger Render deploy hooks
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Deploy, smoke-test the live app, roll back on failure
         env:
-          BACKEND_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_BACKEND }}
-          FRONTEND_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_FRONTEND }}
+          RENDER_DEPLOY_HOOK_BACKEND: ${{ secrets.RENDER_DEPLOY_HOOK_BACKEND }}
+          RENDER_DEPLOY_HOOK_FRONTEND: ${{ secrets.RENDER_DEPLOY_HOOK_FRONTEND }}
+          SMOKE_ACCESS_CODE: ${{ secrets.SMOKE_ACCESS_CODE }}
+          PRODUCTION_API_URL: ${{ vars.PRODUCTION_API_URL }}
+          PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
         run: |
-          if [ -z "$BACKEND_HOOK" ] || [ -z "$FRONTEND_HOOK" ]; then
-            echo "::warning::Render deploy hooks are not configured; skipping deploy. See docs/LUIS_IMPLEMENTATION.md."
-            exit 0
-          fi
-          curl -fsS -X POST "$BACKEND_HOOK" > /dev/null
-          curl -fsS -X POST "$FRONTEND_HOOK" > /dev/null
-          echo "Deploy triggered for backend and frontend."
+          export IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          bash scripts/render_deploy.sh "$GITHUB_SHA"

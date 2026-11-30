@@ -22,4 +22,4 @@ stateDiagram-v2
   OPEN --> F : Confirm [valid lines] / insert rows + set CONFIRMED in one transaction
   F --> F : Repeat confirm / return existing record IDs
   OPEN --> [*] : Owner discards, or 30-day purge
-  F --> [*] : Owner deletes submission
+  F --> [*] : Owner deletes submission, or deletes all data

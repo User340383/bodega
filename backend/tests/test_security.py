@@ -54,6 +54,16 @@ def test_health_needs_no_access_code_and_checks_the_database(client, monkeypatch
     assert response.status_code == 503 and response.json() == {"status": "unavailable"}
 
 
+def test_version_needs_no_access_code_and_reports_the_build(client, monkeypatch):
+    monkeypatch.delenv("APP_VERSION", raising=False)
+    assert client.get("/version").json() == {"version": "dev"}
+    monkeypatch.setenv("APP_VERSION", "0123456789abcdef0123456789abcdef01234567")
+    response = client.get("/version")
+    assert response.status_code == 200
+    assert response.json() == {"version": "0123456789abcdef0123456789abcdef01234567"}
+    assert response.headers["strict-transport-security"] == "max-age=31536000"
+
+
 @pytest.mark.parametrize("header", [None, "Bearer wrong", "correct-code-123", "Bearer correct-code-1234", "bearer correct-code-123"])
 def test_wrong_or_missing_code_is_401(client, header):
     headers = {"Authorization": header} if header else {}
