@@ -84,7 +84,7 @@ def load_records(total=5000, days=28, items=100):
     made = 0
     per_day = -(-total // days)
     for offset in range(days):
-        day = today - timedelta(days=offset + 1)
+        day = today - timedelta(days=offset)
         count = min(per_day, total - made)
         for start in range(0, count, 100):
             sid = uuid.uuid4()
