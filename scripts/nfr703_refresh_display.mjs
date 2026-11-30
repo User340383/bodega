@@ -17,6 +17,9 @@ const WEB = 'http://127.0.0.1:8090', TRIALS = 50, THROTTLE = process.env.THROTTL
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 412, height: 915 } })
 const errors = []; page.on('pageerror', e => errors.push(String(e)))
+// Every analysis response the page receives, so each trial can prove it displayed a fresh 200.
+const analysisResponses = []
+page.on('response', r => { if (new URL(r.url()).pathname === '/api/v1/analysis' && r.request().method() === 'GET') analysisResponses.push(r.status()) })
 await page.goto(`${WEB}/login`); await page.fill('input[type=password]', 'prodcheck-access-code'); await page.press('input[type=password]', 'Enter')
 await page.waitForURL(u => !u.pathname.startsWith('/login'))
 if (THROTTLE) {
@@ -29,10 +32,13 @@ if (THROTTLE) {
 await page.goto(`${WEB}/analysis`)
 await page.waitForSelector('button:has-text("Refresh analysis")')
 await page.waitForFunction(() => !document.body.innerText.includes('Loading analysis'), null, { timeout: 60000 })
-const items = await page.locator('article').count()
+const items = await page.locator('.item-grid article').count()
+if (items !== 100) throw new Error(`expected 100 item cards, found ${items}`)
 const times = []
+const startedUtc = new Date().toISOString()
 for (let i = 0; i < TRIALS; i++) {
-  times.push(await page.evaluate(() => new Promise((resolve, reject) => {
+  const before = analysisResponses.length
+  const seconds = await page.evaluate(() => new Promise((resolve, reject) => {
     const button = [...document.querySelectorAll('button')].find(b => b.textContent === 'Refresh analysis')
     const loadingShown = () => [...document.querySelectorAll('[role=status]')].some(e => e.textContent.includes('Loading analysis'))
     let seen = false
@@ -44,10 +50,24 @@ for (let i = 0; i < TRIALS; i++) {
     observer.observe(document.body, { childList: true, subtree: true, characterData: true })
     setTimeout(() => reject(new Error('no refresh within 60 s')), 60000)
     button.click()
-  })) / 1000)
+  })) / 1000
+  // The timer stops when "Loading analysis" is removed, which React does in the same render that
+  // swaps in the new response (the previous results stay visible, aria-busy, until then). A trial
+  // counts only if that response was a 200 and the refreshed results, not an error, are shown.
+  const fresh = analysisResponses.slice(before)
+  const shown = await page.evaluate(() => ({
+    busy: document.querySelector('.results-body')?.getAttribute('aria-busy'),
+    stale: Boolean(document.querySelector('.results-body.is-stale')),
+    alert: [...document.querySelectorAll('.results-dashboard > [role=alert]')].map(e => e.textContent),
+    cards: document.querySelectorAll('.item-grid article').length,
+  }))
+  if (fresh.length !== 1 || fresh[0] !== 200 || shown.busy !== 'false' || shown.stale || shown.alert.length || shown.cards !== items) {
+    throw new Error(`trial ${i + 1} did not display a fresh analysis: ${JSON.stringify({ fresh, ...shown })}`)
+  }
+  times.push(seconds)
 }
 const sorted = [...times].sort((a, b) => a - b)
 const p95 = sorted[Math.ceil(0.95 * sorted.length) - 1], median = sorted[Math.floor(sorted.length / 2)]
-console.log(JSON.stringify({ throttled: THROTTLE, trials: times.length, itemCards: items, p95: +p95.toFixed(3), median: +median.toFixed(3), max: +sorted.at(-1).toFixed(3), pass: p95 <= 3.0, pageErrors: errors }))
+console.log(JSON.stringify({ throttled: THROTTLE, startedUtc, endedUtc: new Date().toISOString(), trials: times.length, itemCards: items, analysisResponses200: analysisResponses.filter(x => x === 200).length, mean: +(times.reduce((a, b) => a + b, 0) / times.length).toFixed(3), min: +sorted[0].toFixed(3), p95: +p95.toFixed(3), median: +median.toFixed(3), max: +sorted.at(-1).toFixed(3), pass: p95 <= 3.0, pageErrors: errors }))
 await browser.close()
 process.exit(0)

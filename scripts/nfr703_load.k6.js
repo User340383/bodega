@@ -33,11 +33,16 @@ export const options = {
     refresh: { executor: 'shared-iterations', vus: 10, iterations: 50, maxDuration: '10m' },
   },
   thresholds: {
-    'http_req_duration{name:analysis}': ['p(95)<=3000'],
+    // Only successful (2xx) responses are timed, so a fast error can never pass for a fast refresh.
+    'http_req_duration{name:analysis,expected_response:true}': ['p(95)<=3000'],
+    // ...and any failed request fails the run: 0% errors, every response checked.
+    'http_req_failed{name:analysis}': ['rate==0'],
     'checks{name:analysis}': ['rate==1'],
+    // The percentile rule needs at least 50 measured trials.
+    'http_reqs{name:analysis}': ['count>=50'],
   },
   setupTimeout: '10m',
-  summaryTrendStats: ['min', 'med', 'p(95)', 'max', 'count'],
+  summaryTrendStats: ['min', 'med', 'avg', 'p(95)', 'max', 'count'],
 }
 
 function uuid4() {
@@ -77,6 +82,7 @@ export default function () {
   const res = http.get(`${API}/api/v1/analysis`, { ...AUTH, tags: { name: 'analysis' } })
   check(res, {
     'analysis 200': r => r.status === 200,
-    'analysis has estimates': r => r.status === 200 && r.json('estimates').length > 0,
+    // 5,000 records over 100 items: a complete analysis has one estimate per item.
+    'analysis has all 100 items': r => r.status === 200 && r.json('estimates').length === ITEMS,
   }, { name: 'analysis' })
 }

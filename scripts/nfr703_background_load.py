@@ -10,8 +10,10 @@ import sys
 import threading
 import time
 import urllib.request
+from datetime import datetime, timezone
 
 SECONDS, SESSIONS = float(sys.argv[1]), 9
+started = datetime.now(timezone.utc).isoformat(timespec='seconds')
 stop = time.time() + SECONDS
 times, errors = [], []
 
@@ -35,4 +37,6 @@ for t in threads:
 for t in threads:
     t.join()
 q = statistics.quantiles(times, n=20)[-1]
-print(json.dumps({"backgroundRequests": len(times), "p95": round(q, 3), "median": round(statistics.median(times), 3), "errors": len(errors)}))
+print(json.dumps({"sessions": SESSIONS, "startedUtc": started, "endedUtc": datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                  "backgroundRequests": len(times), "errors": len(errors), "p95": round(q, 3),
+                  "median": round(statistics.median(times), 3)}))
