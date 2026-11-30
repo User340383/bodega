@@ -418,18 +418,32 @@ def finish_image_deletion(image_key, succeeded):
 def replace_baselines(as_of_date: date, snapshots):
     """saveBaselines (SD-03): one snapshot per owner, asOfDate and item, replaced on every analysis
     run for that date. `snapshots` are dicts with itemName, itemKey, windowDays, loggedDays,
-    averageDailyQuantity, priorAverageDailyQuantity, trend and suggestedRestockQty."""
+    averageDailyQuantity, priorAverageDailyQuantity, trend and suggestedRestockQty.
+
+    One transaction: lock the owner row (concurrent analyses of the same owner take turns, so the
+    unique (owner, asOfDate, item) index never sees two writers), delete that date's snapshots and
+    insert every new one with a single INSERT ... SELECT FROM unnest(arrays) (NFR-703). That is one
+    round trip for any number of items instead of one per item, so the owner lock is held briefly.
+    Any failure, such as a duplicate item key, rolls everything back and keeps the old snapshots."""
+    snapshots = list(snapshots)
+    owner = owner_id()
     with connect() as conn:
         _ensure_owner(conn)
-        conn.execute("SELECT id FROM owners WHERE id=%s FOR UPDATE", (owner_id(),))
-        conn.execute("DELETE FROM baseline_estimates WHERE owner_id=%s AND as_of_date=%s", (owner_id(), as_of_date))
-        for item in snapshots:
-            conn.execute("""INSERT INTO baseline_estimates(id, owner_id, item_name, item_key, as_of_date, window_days,
-                    logged_days, average_daily_quantity, prior_average_daily_quantity, trend, suggested_restock_qty)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                (uuid4(), owner_id(), item["itemName"], item["itemKey"], as_of_date, item["windowDays"],
-                 item["loggedDays"], item["averageDailyQuantity"], item["priorAverageDailyQuantity"],
-                 item["trend"], item["suggestedRestockQty"]))
+        conn.execute("SELECT id FROM owners WHERE id=%s FOR UPDATE", (owner,))
+        conn.execute("DELETE FROM baseline_estimates WHERE owner_id=%s AND as_of_date=%s", (owner, as_of_date))
+        if not snapshots:
+            return
+        column = lambda key: [item[key] for item in snapshots]  # noqa: E731
+        conn.execute("""INSERT INTO baseline_estimates(id, owner_id, item_name, item_key, as_of_date, window_days,
+                logged_days, average_daily_quantity, prior_average_daily_quantity, trend, suggested_restock_qty)
+            SELECT s.id, %s, s.item_name, s.item_key, %s, s.window_days, s.logged_days, s.average, s.prior,
+                s.trend, s.restock
+            FROM unnest(%s::uuid[], %s::text[], %s::text[], %s::integer[], %s::integer[], %s::numeric[],
+                        %s::numeric[], %s::text[], %s::integer[])
+                AS s(id, item_name, item_key, window_days, logged_days, average, prior, trend, restock)""",
+            (owner, as_of_date, [uuid4() for _ in snapshots], column("itemName"), column("itemKey"),
+             column("windowDays"), column("loggedDays"), column("averageDailyQuantity"),
+             column("priorAverageDailyQuantity"), column("trend"), column("suggestedRestockQty")))
 
 
 def get_latest_baselines():
