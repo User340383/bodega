@@ -80,8 +80,11 @@ def _ensure_owner(conn):
     conn.execute("INSERT INTO owners(id) VALUES (%s) ON CONFLICT DO NOTHING", (owner_id(),))
 
 
-def create_submission(sale_date, *, image_key=None, draft_payload=None, input_type=None, masked_text=None):
-    submission_id = uuid4()
+def create_submission(sale_date, *, image_key=None, draft_payload=None, input_type=None, masked_text=None,
+                      submission_id=None):
+    """Insert an UPLOADED submission. submission_id is normally generated here; the demo dataset
+    passes a fixed one so that its reset can find exactly its own rows."""
+    submission_id = submission_id or uuid4()
     draft_payload = _normalize_draft(submission_id, draft_payload)
     with connect() as conn:
         _ensure_owner(conn)
@@ -353,6 +356,28 @@ def delete_submission(submission_id):
         conn.execute("DELETE FROM baseline_estimates WHERE owner_id=%s", (owner_id(),))
         conn.execute("DELETE FROM submissions WHERE id=%s", (submission_id,))
     return deleted
+
+
+def delete_submissions(submission_ids):
+    """Delete the listed submissions of the owner in one transaction (used by the demo reset):
+    their sales rows (cascade), images (queued) and the owner's snapshots. IDs that do not exist
+    or belong to another owner are ignored, never touched. Refused, with nothing deleted, while
+    any of them is still being read. Returns (records, submissions) deleted."""
+    ids = list(submission_ids)
+    with connect() as conn:
+        rows = conn.execute("""SELECT id, status, image_key FROM submissions WHERE owner_id=%s AND id = ANY(%s)
+            ORDER BY id FOR UPDATE""", (owner_id(), ids)).fetchall()
+        if any(status in PROCESSING_STATES for _, status, _ in rows):
+            raise HTTPException(409, "A sales log is still being read. Try again in a moment. Nothing was deleted.")
+        if not rows:
+            return 0, 0
+        found = [row[0] for row in rows]
+        records = conn.execute("SELECT count(*) FROM sales_records WHERE submission_id = ANY(%s)", (found,)).fetchone()[0]
+        for _, _, image_key in rows:
+            _enqueue_image_deletion(conn, image_key)
+        conn.execute("DELETE FROM baseline_estimates WHERE owner_id=%s", (owner_id(),))
+        conn.execute("DELETE FROM submissions WHERE id = ANY(%s)", (found,))
+    return records, len(rows)
 
 
 def delete_all_owner_data():
