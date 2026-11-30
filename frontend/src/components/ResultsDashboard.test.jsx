@@ -52,6 +52,12 @@ function router({ analysis = baseAnalysis, guidance = guidanceResult() } = {}) {
   })
 }
 
+// Opens an item's "Exact daily values" section as an owner would and returns its table.
+async function openTable(user, itemName) {
+  await user.click(screen.getByText(`Exact daily values for ${itemName}`))
+  return screen.findByRole('table', { name: `Daily values for ${itemName}` })
+}
+
 const analysisCalls = request => request.mock.calls.filter(([path]) => path.startsWith('/api/v1/analysis'))
 const guidanceButton = () => screen.findByRole('button', { name: 'Get restocking advice' })
 
@@ -97,11 +103,23 @@ describe('Results dashboard analysis', () => {
     }] }
     render(<ResultsDashboard request={router({ analysis })} revision={0} />)
     expect(await screen.findByText('864197523086419752308')).toBeInTheDocument()
-    expect(screen.getAllByText('123456789012345678901.1234567').length).toBeGreaterThan(0)
     expect(screen.getByText('≈ 1.428571')).toBeInTheDocument()
+    const table = await openTable(userEvent.setup(), 'Bread')
+    expect(within(table).getAllByText('123456789012345678901.1234567').length).toBeGreaterThan(0)
+  })
+
+  it('builds the exact-values table only when its section is opened (NFR-704)', async () => {
+    const user = userEvent.setup()
+    render(<ResultsDashboard request={router()} revision={0} />)
+    await screen.findByRole('img', { name: /Bread: confirmed sales/ })
+    expect(screen.getByText('Exact daily values for Bread')).toBeInTheDocument()
+    expect(screen.queryByRole('table', { hidden: true })).not.toBeInTheDocument()
+    const table = await openTable(user, 'Bread')
+    expect(within(table).getAllByRole('row')).toHaveLength(5)  // Visible to assistive technology once open.
   })
 
   it('plots bars, the moving average, absent observations and irregular dates, with a table alternative', async () => {
+    const user = userEvent.setup()
     render(<ResultsDashboard request={router()} revision={0} />)
     const chart = await screen.findByRole('img', { name: /Bread: confirmed sales and 7-logged-date moving average across 4 logged/ })
     expect(within(chart).getAllByTestId('sales-bar')).toHaveLength(3)
@@ -111,8 +129,8 @@ describe('Results dashboard analysis', () => {
     expect(screen.getByText('Date logged, item not sold (counted as 0)')).toBeInTheDocument()
     expect(screen.getByText('Calendar dates not logged (unknown, not zero)')).toBeInTheDocument()
 
-    const table = screen.getByRole('table', { name: 'Daily values for Bread', hidden: true })
-    const rows = within(table).getAllByRole('row', { hidden: true })
+    const table = await openTable(user, 'Bread')
+    const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(5)
     expect(rows[2]).toHaveTextContent('2026-04-25')
     expect(rows[2]).toHaveTextContent('0 (not sold this date)')
@@ -127,7 +145,7 @@ describe('Results dashboard analysis', () => {
     render(<ResultsDashboard request={router({ analysis })} revision={0} />)
     expect(await screen.findByText(/too large or too small to plot/)).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
-    const table = screen.getByRole('table', { hidden: true })
+    const table = await openTable(userEvent.setup(), 'Bread')
     expect(table).toHaveTextContent(huge)
     expect(table).toHaveTextContent('1e-400')
   })

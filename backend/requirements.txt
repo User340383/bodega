@@ -15,3 +15,6 @@ alembic==1.17.2
 # Test tooling (the isolated test stack runs pytest inside this image).
 pytest==9.2.0
 httpx==0.28.1
+# Branch coverage (COMP 425 M5-6: at least 70% on core modules; gate in tests/coverage_gate.py).
+pytest-cov==7.1.0
+coverage==7.17.5
