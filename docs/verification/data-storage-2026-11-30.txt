@@ -1,0 +1,69 @@
+Milestone 5-6 data layer and storage verification, 2026-11-30 (Gabriel)
+Branch gabriel/final-data-storage from main 69c3e21. Windows 11, Docker Desktop 29.9.2 (16 CPUs, WSL2).
+All data synthetic. Local Docker measurements, not Render. Note: Diushen's host had 4 CPUs, so
+absolute times here are not comparable with his; every before/after pair below is the same host.
+
+1. NFR-703 (scripts/prodcheck.py: 5,000 confirmed records, 50 analysis requests, 10 concurrent
+   sessions, one uvicorn process as in production). Limit: p95 <= 3.0 s. A fresh
+   compose.prodcheck.yml stack per run: prodcheck.py adds 5,000 more records on every run against
+   the same stack (a second run measures 10,000 and fails its own records == 5000 check).
+   "1 CPU" = the api container limited with a scratch Compose override (cpus: 1.0), closer to a
+   small cloud instance.
+
+                                             p95 run 1 / 2 / 3 (s)       median (s)
+   before (main 69c3e21), 16 CPU             1.539 / 1.512 / 1.426       1.097 / 1.126 / 1.090
+   before, 1 CPU                             1.700 / 1.748 / 1.689       1.187 / 1.226 / 1.171
+   batched snapshot write, 16 CPU            1.333 / 1.249 / 1.238       0.969 / 0.993 / 0.938
+   batched snapshot write, 1 CPU             1.528 / 1.555 / 1.565       1.169 / 1.103 / 1.113
+   batched + DB_POOL_SIZE=5, 16 CPU          1.297 / 1.213 / 1.445*      0.998 / 0.889 / 1.003
+   batched + DB_POOL_SIZE=5, 1 CPU           1.415 / 1.364 / 1.492       1.038 / 0.955 / 1.034
+   * an image build ran on the host during this run.
+   Result on this host: PASS before and after. Diushen's 4-CPU host measured 5.416 s on 2026-11-29
+   (FAIL), so the requirement is host-dependent. NFR-703 is not verified until it is measured on
+   the deployed Render service (Luis / Diushen).
+
+   Per stage inside the api container (scripts/db_operation_timings.py, 30 trials, median ms):
+                                  before   batched   batched + pool
+   replace_baselines (100 rows)    28.5      9.0         3.7
+   fetch 4,833 records             13.4     12.3         8.1
+   build_analysis                  29.5     28.9        34.0
+   JSON encoding                   27.0     26.7        27.8
+   analyze total (fetch+build+save) 72.6    51.7        43.4
+   Connection cost (same stack, 50 trials): open+close 4.31 ms; SELECT 1 on an open connection
+   0.13 ms; PostgreSQL password_encryption scram-sha-256, ssl off, max_connections 100.
+
+2. Full suite, .\scripts\test-all.ps1 (Docker)
+                                   before (69c3e21)          after (this branch)
+   Backend pytest                  716 passed, 1 skipped     779 passed, 2 skipped
+   Backend core branch coverage    92.6% (476/514)           94.5% (501/530)
+   Frontend Vitest                 147 passed                165 passed
+   Frontend core branch coverage   89.5% (621/694)           92.2% (642/696)
+   Alembic upgrade head (clean DB), Ruff (61 files), Pyright (32 files, 0 errors), ESLint,
+   production build, HTTP smoke: all PASS after. The second skip is the opt-in live S3 test.
+   Full backend suite with DB_POOL_SIZE=5 DB_POOL_OVERFLOW=5: 775 passed, 2 skipped.
+
+   Branch coverage of Gabriel's modules (branches covered/measured):
+   app/storage.py        43.8% (7/16)  -> 100% (16/16)
+   app/database.py       77.8% (14/18) -> 86.4% (19/22)
+   app/repository.py     93.5% (86/92) -> 93.9% (92/98)
+   app/demo_data.py      new           -> 83.3% (5/6)
+   DraftsPage.jsx        65.4% (17/26) -> 92.3% (24/26)
+   ReviewPage.jsx        60.0% (21/35) -> 94.3% (33/35)
+   DraftReview.jsx       90.9% (70/77) -> 91.1% (72/79)
+   SalesHistory.jsx      87.7% (50/57) -> 87.7% (50/57)
+   Still below 70% (not Gabriel's): app/vision.py 69.2% (Jose).
+
+3. Real S3-compatible storage (MinIO, cgr.dev/chainguard/minio): tests/test_storage.py live test
+   with TEST_S3_ENDPOINT_URL: PASS (upload creates the bucket, read back, list by age, missing
+   object, repeated delete, wrong credentials -> StorageError without the secret, cleanup).
+   Cloudflare R2: NOT RUN (no authorized credentials in this environment).
+
+4. NFR-725 (scripts/nfr725_restart_trial.py): 10 of 10 SIGKILLs mid-confirmation, 0 lost and
+   0 partial records, with the changed data layer.
+
+5. End-to-end (scripts/browser_engines.mjs, mcr.microsoft.com/playwright:v1.49.1-noble, on
+   compose.prodcheck.yml): 5/5 configurations, every step passed, 0 page errors. New step "empty
+   history leads to Capture without a page reload": with the original SalesHistory.jsx it FAILS
+   in all 5 ("Capture sales reloaded the page"); with the fix it passes in all 5.
+
+6. Secret scan: gitleaks v8.21.2 `dir` on backend/ and frontend/src: no leaks.
