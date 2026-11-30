@@ -28,15 +28,42 @@ absolute times here are not comparable with his; every before/after pair below i
    load = up to 10 concurrent owner sessions, up to 5,000 records; percentile rule = at least 50
    trials, p95 at or below the target. NFR-T03: "Refresh analysis 50 times with 5,000 records".
    prodcheck.py times the API only, so it covers "recalculate" but not "display".
-   "Display" (scripts/nfr703_refresh_display.mjs, Chromium in the Playwright image, 50 clicks on
-   "Refresh analysis" until the result is rendered and painted, 100 item cards; 9 other sessions
-   refreshing throughout via scripts/nfr703_background_load.py: 6,839 requests, 0 errors,
-   p95 0.914 s; stack loaded by prodcheck.py, whose own NFR-703 p95 was 1.102 s):
-     no throttling                         p95 1.016 s   median 0.901 s   PASS (local)
-     SRS reference 4G + 4x CPU, 412x915    p95 1.414 s   median 1.310 s   PASS (local)
-   Testing Expectations M5 item 7 asks for a k6 (or Locust) load test: scripts/nfr703_load.k6.js
-   (10 VUs sharing 50 iterations, 5,000 records loaded through the API, threshold p95 <= 3000 ms)
-   is written but NOT RUN: pulling the grafana/k6 image was not authorized in this session.
+   Configuration for every run below: compose.prodcheck.yml (production images; one uvicorn
+   process, as backend/Dockerfile; DB_POOL_SIZE unset = NullPool; PostgreSQL 16 on tmpfs,
+   max_connections 100, no TLS), fresh stack per k6 run, synthetic data, host as in the header.
+   Code: branch gabriel/final-data-storage (k6 and browser scripts as committed after 81087f7).
+
+   a) k6 API load test (Testing Expectations M5 item 7), scripts/nfr703_load.k6.js with
+      grafana/k6:0.54.0 on the compose network (API_URL=http://api:8000). setup() loads exactly
+      5,000 confirmed records through POST /api/v1/manual-entries (28 dates x 100 items) after
+      checking the database is empty, then verifies total == 5,000. 10 VUs share 50 refreshes
+      (GET /api/v1/analysis with the access code). Only 2xx responses are timed; thresholds:
+      p95 <= 3000 ms, 0% failed, 100% checks (200 and all 100 items), at least 50 requests.
+                        requests ok/failed  min    median  mean   p95    max    load phase
+      run 1, 16 CPU     50 / 0  (0.00%)    0.361  0.848   0.840  1.070  1.294  4.4 s   PASS
+      run 2, api 1 CPU  50 / 0  (0.00%)    0.523  0.998   0.969  1.215  1.463  5.0 s   PASS
+      run 3, 16 CPU     50 / 0  (0.00%)    0.471  0.852   0.833  1.043  1.218  4.3 s   PASS
+      (seconds; 108 HTTP requests per run in total, 58 of them setup; k6 exit code 0 each run)
+
+   b) Browser display (the "display" half): scripts/nfr703_refresh_display.mjs in
+      mcr.microsoft.com/playwright:v1.49.1-noble (Chromium 131), 412x915, on run 3's stack.
+      50 clicks on "Refresh analysis"; each trial is timed from the click until "Loading analysis"
+      is removed and the next frame is painted, and counts only if exactly one new GET
+      /api/v1/analysis answered 200, the results are no longer aria-busy or stale, no error alert
+      is shown and all 100 item cards are displayed (otherwise the run fails). The previous
+      results stay visible (aria-busy) during a refresh and are replaced in the same render that
+      removes the indicator, so stale results cannot stop the timer.
+      9 background sessions (scripts/nfr703_background_load.py) refreshed from 15:50:57 to 15:57:57
+      UTC: 4,697 requests, 0 errors, p95 0.936 s; both trial windows fall inside it.
+                                         window (UTC)        min    median mean   p95    max
+      no throttling                      15:51:04-15:51:49   0.790  0.903  0.903  0.974  1.063 PASS
+      SRS reference 4G + 4x CPU          15:51:54-15:53:01   1.224  1.312  1.321  1.422  1.425 PASS
+      (51 analysis responses with 200 per run: the first load plus 50 trials; 0 page errors.)
+      An earlier run with a weaker trial check gave 1.016 s and 1.414 s (same conclusion).
+
+   NFR-703 status: PARTIALLY VERIFIED. Both halves pass locally, with margin, under the SRS
+   conditions. Not measured on Render; the cloud rerun is optional in the Testing Expectations
+   but needed before NFR-703 can be marked verified for the deployed system.
 
    Per stage inside the api container (scripts/db_operation_timings.py, 30 trials, median ms):
                                   before   batched   batched + pool
@@ -67,7 +94,14 @@ absolute times here are not comparable with his; every before/after pair below i
    ReviewPage.jsx        60.0% (21/35) -> 94.3% (33/35)
    DraftReview.jsx       90.9% (70/77) -> 91.1% (72/79)
    SalesHistory.jsx      87.7% (50/57) -> 87.7% (50/57)
+   Also at or above 70% on their own: app/retention.py 100% (2/2), app/models.py (no branches),
+   DeleteAllData.jsx 91.7% (11/12), draftRules.js 93.3% (42/45), ManualEntry.jsx 95.7% (45/47),
+   HistoryPage.jsx (no branches). Every module in Gabriel's area is above 70% individually.
    Still below 70% (not Gabriel's): app/vision.py 69.2% (Jose).
+   Core-module scope used (Diushen's proposal, provisional; the professor's documents say only
+   "Branch coverage of at least 70% on your core modules, shown in a coverage report" and do not
+   define core modules): backend every app/ module except seed.py and seed_analysis.py; frontend
+   every frontend/src file except main.jsx and tests. No exclusion was added by this branch.
 
 3. Real S3-compatible storage (MinIO, cgr.dev/chainguard/minio): tests/test_storage.py live test
    with TEST_S3_ENDPOINT_URL: PASS (upload creates the bucket, read back, list by age, missing
@@ -93,13 +127,76 @@ absolute times here are not comparable with his; every before/after pair below i
 8. Requirements reviewed against Milestone_2_SRS_v2.docx and Milestone 3 (Gabriel's area):
    FR-104, FR-202-FR-204, FR-301-FR-304, FR-215, FR-216, NFR-703, NFR-715, NFR-722, NFR-723,
    NFR-725, NFR-733. Open items:
-   - FR-215 / NFR-715: M2 says raw input is deleted within 24 h of confirmation or discard. M3
-     section 3 changed FR-215 to 30 days after upload (implemented and tested); NFR-715 (24 h audit)
-     was not restated in M3. Discarded drafts lose their input at once; confirmed submissions keep
-     the sanitized photo and masked text for 30 days. Must be recorded as a changed requirement in
-     docs/requirements.md (Milestone 6 documentation package), or the code changed by team decision.
+   - FR-215 / NFR-715: 24 h in M2, 30 days in M3 and in the code; see section 10.
    - NFR-733: 5 first-time participants, at least 4 finish "submit a 5-row text sales log, verify
      one highlighted value, and confirm the draft" without help in 3 minutes or less. The professor
      requires at least 3 people outside the team on the live app. With AI_PROVIDER empty (render.yaml)
      a text submission gives no highlighted value, and the mock marks every text field HIGH, so the
      task cannot be performed on the live app as configured (provider decision: Jose / Luis).
+
+9. Official documents (read in full 2026-11-30; not modified, not committed)
+   - COMP 425 Milestone 5-6.pdf: live HTTPS deployment from the CI images with CD and a post-deploy
+     smoke test; secrets only in provider/GitHub secrets; all must-have FRs; every feature since M4
+     with unit + integration (+ end-to-end for key journeys) tests; pipeline green with branch
+     coverage >= 70% on core modules; acceptance testing by >= 3 people outside the team on the
+     live app (tasks, success vs acceptance criteria, problems, changes); final traceability matrix.
+   - Testing Expectations Milestones 4-6.pdf, Milestone 5: CI on every PR (lint, type check, unit,
+     integration); >= 70% branch coverage on core modules in a coverage report; every main API
+     endpoint with error cases and authentication; one integration test on a real database;
+     1-3 Playwright end-to-end tests; AI failure test and >= 10-example evaluation set; one k6 (or
+     Locust) load test against the performance NFR; dependency/code scan in CI (Bandit + pip-audit
+     or npm audit) and an access-control test; complete traceability matrix. Milestone 6: tests with
+     every new feature, cloud smoke test, acceptance testing with >= 3 real users; optional cloud
+     rerun of the performance test.
+   - Milestone_2_SRS_v2.docx (both copies byte-identical): NFR-703 and NFR-733 as quoted above;
+     FR-215 and NFR-715 at 24 hours.
+
+10. Retention conflict (team decision pending; current code unchanged at 30 days)
+   - M2 FR-215: raw input deleted no later than 24 h after its draft is confirmed or discarded.
+     M2 NFR-715: an audit finds 0 raw inputs older than 24 h after confirmation or discard.
+     M3 section 3 "Clarified - FR-215, FR-304" and 7.4: images and masked text deleted 30 days
+     after upload; open submissions 30 days; NFR-715 is not restated in M3.
+   - Today: discard and delete queue the image at once and remove the row (meets 24 h); a
+     confirmed submission keeps its sanitized image and masked text until 30 days after upload
+     (meets M3, fails M2 FR-215/NFR-715 as written). They cannot both be marked satisfied.
+   - Affected: backend/app/repository.py (RETENTION_DAYS = 30, purge_expired),
+     backend/app/retention.py (SWEEP_INTERVAL_SECONDS = 6 h, docstring), frontend DraftsPage.jsx
+     notice "deleted after 30 days", docs/privacy.md section 2 table and "Difference from the SRS",
+     tests test_integration_regressions.py (29/31-day sweep, RETENTION_DAYS == 30),
+     test_final_contract.py (31-day purge), test_data_reliability.py (snapshot boundary),
+     smoke_http.py (photo kept after confirm), test_acceptance.py header (AC-20 note).
+   - Keep 30 days: record FR-215 and NFR-715 as changed in docs/requirements.md with the M3
+     rationale (operational cleanup, owner can review the source photo, one 30-day rule), and
+     update the traceability rows. No code change.
+   - Restore 24 h: on confirmation clear masked_text and queue the image (same transaction), or
+     have purge_expired clear confirmed inputs whose confirmation is older than 24 h (needs a
+     confirmation timestamp, e.g. updated_at, and a sweep interval well under 24 h, e.g. hourly);
+     the review page could then no longer show the photo of a confirmed submission; update
+     privacy.md, smoke_http.py and the tests above; add an AC-20 test at 24 h. Open-draft retention
+     (30 days) is not set by M2 FR-215, which only covers confirmed or discarded drafts.
+
+11. Status of Gabriel's requirements (local evidence unless stated)
+   Verified: FR-104 (manual entry), FR-202-FR-204 (draft validation), FR-216 (pending drafts),
+     FR-301, FR-302 (transaction, idempotency, 10-way concurrency), FR-303 (history), FR-304
+     (delete all / per submission), NFR-722 (non-AI functions without AI), NFR-725 (10/10 restarts),
+     access control on every endpoint, branch coverage >= 70% per module in this area.
+   Partially verified: NFR-703 (local only, see 1), NFR-723 (log fields tested; 30-day log
+     retention depends on the Render plan), image storage (MinIO live test; R2 not run).
+   Conflict / decision: FR-215, NFR-715 (see 10).
+   Blocked: NFR-703 on Render, production persistence across restart/redeploy, real Cloudflare R2
+     (no credentials or deployment provided), NFR-733 and acceptance testing (needs participants and
+     an AI provider that produces highlighted values on the live app).
+
+12. Dependencies
+   - Luis: each backend worker opens its own pool, so connections = workers x (DB_POOL_SIZE +
+     DB_POOL_OVERFLOW); keep that under the Render PostgreSQL limit (SHOW max_connections). The
+     access-code limiter (app/security.py FailedAttemptLimiter) counts per process, so N workers
+     allow about N x 10 failures per 15 minutes. Local results do not call for more workers; add
+     them only if a Render measurement needs it. R2 credentials and a test deployment for the
+     storage and persistence checks; Bandit/pip-audit or npm audit in CI.
+   - Diushen: NFR-703 wording, methodology and results above for TRACEABILITY.md (k6 + browser,
+     local, PARTIAL until Render); NFR-733 criteria above for the acceptance sessions; consider
+     running tests/test_storage.py's live MinIO test in CI (compose.test.yml backend-tests with
+     TEST_S3_* and minio-smoke); JSON encoding in shared main.py takes about 27 ms per analysis.
+   - Jose: app/vision.py 69.2% branch coverage; the AI provider used on the live app decides
+     whether NFR-733's "verify one highlighted value" can happen (mock text extraction is all HIGH).
