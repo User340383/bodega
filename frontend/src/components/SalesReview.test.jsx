@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render as renderUnrouted, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import DraftReview from './DraftReview'
 import SalesHistory from './SalesHistory'
+
+// SalesHistory links inside the app (react-router), so it renders inside a router like the app does.
+const render = (ui, options) => renderUnrouted(ui, { wrapper: MemoryRouter, ...options })
 
 const draft = {
   submissionId: '10000000-0000-4000-8000-000000000003', saleDate: '2026-10-01', status: 'NEEDS_VERIFICATION',
@@ -25,7 +29,7 @@ describe('Draft review', () => {
     const body = JSON.parse(request.mock.calls[0][1].body)
     expect(body.lines[0]).toMatchObject({ draftLineId: 'a', quantity: 3, unitPrice: 1.5, verifiedFields: ['unitPrice'] })
     expect(request.mock.calls[0][1].body).toContain('"unitPrice":1.5')  // M3 4.2: a JSON number.
-    expect(await screen.findByText(/Sales saved/)).toBeInTheDocument()
+    expect(await screen.findByText('Sales saved. 1 record created.')).toBeInTheDocument()
     expect(onConfirmed).toHaveBeenCalledOnce()
     expect(screen.getByRole('button', { name: 'Confirm sales' })).toBeDisabled()
   })
@@ -97,6 +101,33 @@ describe('Draft review', () => {
     review({ status: 'CONFIRMED', lines: [] })
     expect(screen.getByText(/already saved/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add row' })).toBeDisabled()
+  })
+
+  it.each([
+    [['r1', 'r2', 'r3'], true, 'Sales saved. 3 records created.'],
+    [['r1'], false, 'Sales saved. 1 record already confirmed.'],
+    [['r1', 'r2'], false, 'Sales saved. 2 records already confirmed.'],
+  ])('reports %j (created %s) with the right singular or plural', async (recordIds, created, message) => {
+    const request = vi.fn().mockResolvedValue({ recordIds, created })
+    const { user } = review({}, request)
+    await user.click(screen.getByRole('checkbox', { name: 'Please verify' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm sales' }))
+    expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+
+  it('sends one confirm request however often the button is pressed', async () => {
+    let finish
+    const request = vi.fn(() => new Promise(resolve => { finish = resolve }))
+    const { user } = review({}, request)
+    await user.click(screen.getByRole('checkbox', { name: 'Please verify' }))
+    const button = screen.getByRole('button', { name: 'Confirm sales' })
+    await user.click(button)
+    await user.click(screen.getByRole('button', { name: 'Saving...' }))
+    expect(request).toHaveBeenCalledOnce()
+    finish({ recordIds: ['r1'], created: true })
+    expect(await screen.findByText('Sales saved. 1 record created.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm sales' }))
+    expect(request).toHaveBeenCalledOnce()
   })
 })
 
@@ -174,6 +205,21 @@ describe('Confirmed sales ledger', () => {
     expect(await screen.findByText(/No confirmed sales in these dates/)).toBeInTheDocument()
     expect(screen.getByText('Showing 2026-04-03 to 2026-04-30.')).toBeInTheDocument()
     expect(request).toHaveBeenCalledWith('/api/v1/sales?limit=200')
+  })
+
+  it('opens Capture inside the app from the empty state, without a page reload', async () => {
+    // A full reload would drop the access code when browser storage is unavailable (auth/session.js).
+    const request = vi.fn().mockResolvedValue(ledger([]))
+    const user = userEvent.setup()
+    renderUnrouted(<MemoryRouter initialEntries={['/history']}><Routes>
+      <Route path="/history" element={<SalesHistory request={request} revision={0} />} />
+      <Route path="/capture" element={<h1>Capture page</h1>} />
+    </Routes></MemoryRouter>)
+    const link = await screen.findByRole('link', { name: 'Capture sales' })
+    expect(link).toHaveAttribute('href', '/capture')
+    link.focus()
+    await user.keyboard('{Enter}')  // Reachable and usable from the keyboard.
+    expect(screen.getByRole('heading', { name: 'Capture page' })).toBeInTheDocument()
   })
 
   it('shows failures and refreshes successfully', async () => {
