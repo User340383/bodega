@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 
 // Amounts arrive as exact JSON numbers (M3 4.2); money is shown with 2 decimals.
 const money = value => Number(value).toFixed(2)
@@ -96,7 +97,7 @@ export default function SalesHistory({ request, revision = 0 }) {
     </form>}
 
     {state.loading ? <p role="status">Loading sales…</p> : state.error ? <p role="alert">{state.error}</p> :
-      !records.length ? <><p>No confirmed sales in these dates.</p><p><a className="button-link" href="/capture">Capture sales</a></p></> :
+      !records.length ? <><p>No confirmed sales in these dates.</p><p><Link className="button-link" to="/capture">Capture sales</Link></p></> :
       <div className="table-scroll"><table>
         <thead><tr><th scope="col">Sales date</th><th scope="col">Item</th><th scope="col">Quantity</th>
           <th scope="col">Unit price</th><th scope="col">Line total</th><th scope="col">Source</th><th scope="col">Actions</th></tr></thead>

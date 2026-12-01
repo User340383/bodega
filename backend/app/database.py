@@ -1,7 +1,11 @@
 """Database access through SQLAlchemy, with Alembic migrations (M3 5 "app/db (SQLAlchemy models,
 RecordRepository, Alembic migrations)", M3 8.5 "alembic upgrade head").
 
-- engine(): one SQLAlchemy engine per database URL and schema (psycopg 3 driver).
+- engine(): one SQLAlchemy engine per database URL and schema (psycopg 3 driver). By default
+  every transaction opens its own connection (NullPool). DB_POOL_SIZE > 0 keeps that many
+  connections open per process instead (plus DB_POOL_OVERFLOW extra under load), which saves the
+  connection and authentication cost on every request; each worker process has its own pool, so
+  the database must allow workers x (DB_POOL_SIZE + DB_POOL_OVERFLOW) connections.
 - connect(): a transaction. It commits on success and rolls back on any exception, and yields
   the driver connection, so RecordRepository keeps its reviewed SQL unchanged.
 - migrate(): `alembic upgrade head` under a PostgreSQL advisory lock, so concurrent starts
@@ -13,6 +17,7 @@ import re
 from contextlib import contextmanager
 from pathlib import Path
 
+from psycopg.rows import tuple_row
 from sqlalchemy import create_engine, text
 from sqlalchemy.pool import NullPool
 
@@ -42,6 +47,23 @@ def database_url():
 MAX_ENGINES = 4  # Production uses one; tests switch schemas. Bounded so the cache cannot grow.
 
 
+def _setting(name):
+    value = os.getenv(name, "").strip() or "0"
+    if not value.isdigit():
+        raise ValueError(f"{name} must be a whole number of connections")
+    return int(value)
+
+
+def pool_options():
+    """NullPool unless DB_POOL_SIZE > 0. Pooled connections are checked before use (a database
+    restart or an idle timeout never reaches a request) and replaced after 5 minutes."""
+    size = _setting("DB_POOL_SIZE")
+    if not size:
+        return {"poolclass": NullPool}
+    return {"pool_size": size, "max_overflow": _setting("DB_POOL_OVERFLOW"), "pool_timeout": 10,
+            "pool_pre_ping": True, "pool_recycle": 300}
+
+
 def engine():
     key = (database_url(), schema())
     if key in _engines:
@@ -49,8 +71,7 @@ def engine():
         return _engines[key]
     while len(_engines) >= MAX_ENGINES:
         _engines.pop(next(iter(_engines))).dispose()
-    # NullPool: one short transaction per request, as before; nothing idles open between calls.
-    _engines[key] = create_engine(key[0], poolclass=NullPool,
+    _engines[key] = create_engine(key[0], **pool_options(),
                                   connect_args={"options": f"-c search_path={key[1]}", "connect_timeout": 10})
     return _engines[key]
 
@@ -66,6 +87,7 @@ def connect():
         conn.rollback()
         raise
     finally:
+        conn.row_factory = tuple_row  # Callers may switch to dict rows; a pooled connection must not keep that.
         raw.close()
 
 
