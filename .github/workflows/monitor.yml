@@ -1,0 +1,28 @@
+name: Production uptime
+
+# Monitoring (Milestone 6: the app must stay available until final grades are posted). Every hour it
+# runs the post-deploy smoke test against the live services. A failed run makes GitHub email the
+# person who last changed this schedule, and shows a red run under Actions.
+# Hourly, not more often: each check wakes the free-plan services, which share 750 instance hours a month.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uptime:
+    name: Live app health
+    runs-on: ubuntu-latest
+    if: vars.PRODUCTION_API_URL != '' && vars.PRODUCTION_WEB_URL != ''
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Smoke-test the live app
+        env:
+          SMOKE_ACCESS_CODE: ${{ secrets.SMOKE_ACCESS_CODE }}
+        run: python3 scripts/deploy_smoke.py --api "${{ vars.PRODUCTION_API_URL }}" --web "${{ vars.PRODUCTION_WEB_URL }}"

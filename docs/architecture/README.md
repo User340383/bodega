@@ -16,12 +16,13 @@ Tailwind in Diagram 1), see `../INTEGRATION_DECISIONS.md`.
 
 Source: [`01-container.mmd`](01-container.mmd)
 
+<!-- mermaid-source: 01-container.mmd -->
 ```mermaid
 flowchart LR
   USER["Business Owner<br/>(phone or desktop browser)"]
   subgraph SYSTEM["AI Forecasting and Organizational Tool"]
-    FRONTEND["React SPA container<br/>React 18 + Vite + Tailwind CSS<br/>served by nginx"]
-    BACKEND["FastAPI backend container<br/>Python 3.12, pandas, Pillow<br/>validation, privacy, AI calls,<br/>analysis, persistence"]
+    FRONTEND["React SPA container<br/>React 19 + Vite 8 + Tailwind CSS 4<br/>served by nginx"]
+    BACKEND["FastAPI backend container<br/>Python 3.12, FastAPI, pandas, Pillow<br/>validation, privacy, AI calls,<br/>analysis, persistence"]
     DATABASE[("PostgreSQL 16<br/>owners, submissions,<br/>sales records, baselines")]
   end
   STORAGE[("Private object storage<br/>Cloudflare R2 bucket<br/>sanitized images only")]
@@ -38,6 +39,7 @@ flowchart LR
 
 Source: [`02a-class-capture.mmd`](02a-class-capture.mmd)
 
+<!-- mermaid-source: 02a-class-capture.mmd -->
 ```mermaid
 classDiagram
   direction TB
@@ -216,6 +218,7 @@ classDiagram
 
 Source: [`02b-class-analysis.mmd`](02b-class-analysis.mmd)
 
+<!-- mermaid-source: 02b-class-analysis.mmd -->
 ```mermaid
 classDiagram
   direction TB
@@ -347,6 +350,7 @@ classDiagram
 
 Source: [`03-sd01-photo-extraction.mmd`](03-sd01-photo-extraction.mmd)
 
+<!-- mermaid-source: 03-sd01-photo-extraction.mmd -->
 ```mermaid
 sequenceDiagram
   autonumber
@@ -393,6 +397,7 @@ sequenceDiagram
 
 Source: [`03-sd02-extraction-fallback.mmd`](03-sd02-extraction-fallback.mmd)
 
+<!-- mermaid-source: 03-sd02-extraction-fallback.mmd -->
 ```mermaid
 sequenceDiagram
   autonumber
@@ -440,6 +445,7 @@ sequenceDiagram
 
 Source: [`03-sd03-baseline-guidance.mmd`](03-sd03-baseline-guidance.mmd)
 
+<!-- mermaid-source: 03-sd03-baseline-guidance.mmd -->
 ```mermaid
 sequenceDiagram
   autonumber
@@ -495,6 +501,7 @@ sequenceDiagram
 
 Source: [`03-sd04-text-and-manual-entry.mmd`](03-sd04-text-and-manual-entry.mmd)
 
+<!-- mermaid-source: 03-sd04-text-and-manual-entry.mmd -->
 ```mermaid
 sequenceDiagram
   autonumber
@@ -538,6 +545,7 @@ sequenceDiagram
 
 Source: [`04-submission-state.mmd`](04-submission-state.mmd)
 
+<!-- mermaid-source: 04-submission-state.mmd -->
 ```mermaid
 stateDiagram-v2
   direction TB
@@ -563,16 +571,20 @@ stateDiagram-v2
   OPEN --> F : Confirm [valid lines] / insert rows + set CONFIRMED in one transaction
   F --> F : Repeat confirm / return existing record IDs
   OPEN --> [*] : Owner discards, or 30-day purge
-  F --> [*] : Owner deletes submission
+  F --> [*] : Owner deletes submission, or deletes all data
 ```
 
 ### 05-erd
 
 Source: [`05-erd.mmd`](05-erd.mmd)
 
+<!-- mermaid-source: 05-erd.mmd -->
 ```mermaid
 erDiagram
-  OWNERS ||--o{ SUBMISSIONS : owns OWNERS ||--o{ BASELINE_ESTIMATES : receives SUBMISSIONS ||--o{ SALES_RECORDS : contains  OWNERS {
+  OWNERS ||--o{ SUBMISSIONS : owns
+  OWNERS ||--o{ BASELINE_ESTIMATES : receives
+  SUBMISSIONS ||--o{ SALES_RECORDS : contains
+  OWNERS {
     uuid id PK
     varchar displayName "max 100"
     timestamptz createdAt
@@ -596,7 +608,7 @@ erDiagram
     uuid submissionId FK "ON DELETE CASCADE"
     int lineNo "1 to 100, UNIQUE with submissionId"
     varchar itemName "1 to 100 chars, trimmed"
-    varchar itemKey "casefolded itemName"
+    varchar itemKey "generated: lower(btrim(itemName)), indexed"
     numeric quantity "NUMERIC(10,2), above 0"
     numeric unitPrice "NUMERIC(12,2), 0 or more"
     varchar source "AI_EXTRACTED or MANUAL"
@@ -616,38 +628,55 @@ erDiagram
     int suggestedRestockQty "0 or more"
     timestamptz computedAt
   }
+  IMAGE_DELETION_JOBS {
+    text imageKey PK "outbox: bucket object to delete after commit (D-13)"
+    timestamptz createdAt
+    int attemptCount "retried while storage is down"
+    timestamptz lastAttemptAt "nullable"
+  }
 ```
 
 ### 06-deployment
 
 Source: [`06-deployment.mmd`](06-deployment.mmd)
 
+<!-- mermaid-source: 06-deployment.mmd -->
 ```mermaid
 flowchart TB
   DEV["Developer laptop<br/>docker compose: frontend, backend,<br/>postgres:16, minio (local S3)<br/>AI_PROVIDER=mock by default"]
   subgraph GITHUB["GitHub"]
-    GH["Repository<br/>main branch protected"]
-    subgraph CI["GitHub Actions workflow ci.yml"]
-      S1["1 Backend: ruff + pytest<br/>Postgres service container, mocks"]
-      S2["2 Frontend: npm ci, lint,<br/>vitest, vite build"]
-      S3["3 docker build backend and frontend"]
-      S4["4 Deploy (push to main only):<br/>POST Render deploy hooks"]
+    GH["Repository<br/>main protected: PR, 1 review,<br/>5 required checks"]
+    subgraph CI["GitHub Actions ci.yml"]
+      S1["Backend Tests<br/>pytest + branch coverage gate,<br/>alembic upgrade head"]
+      S2["Frontend Tests, Lint and Build<br/>ESLint, Vitest + coverage gate, vite build"]
+      S3["HTTP Smoke Test<br/>full stack in Compose"]
+      S4["Lint and Secret Scan<br/>Ruff, Pyright, Mermaid, Gitleaks"]
+      S5["Production Images<br/>build, start and test both images,<br/>push :sha to GHCR (main only)"]
+      S6["Deploy to Render (main only)<br/>deploy hooks with imgURL=:sha,<br/>wait for /version, live smoke test,<br/>roll back on failure"]
     end
-    GSEC[/"GitHub secrets:<br/>RENDER_DEPLOY_HOOK_BACKEND<br/>RENDER_DEPLOY_HOOK_FRONTEND"/]
+    GHCR[("GitHub Container Registry<br/>bodega-backend:sha<br/>bodega-frontend:sha")]
+    GSEC[/"GitHub secrets and variables:<br/>RENDER_DEPLOY_HOOK_BACKEND, RENDER_DEPLOY_HOOK_FRONTEND,<br/>SMOKE_ACCESS_CODE, PRODUCTION_API_URL, PRODUCTION_WEB_URL"/]
+    MON["monitor.yml (hourly)<br/>rollback.yml (manual)"]
   end
-  subgraph RENDER["Render - production"]
-    FE["Web Service: frontend<br/>Docker, nginx serves SPA<br/>config.js from API_BASE_URL"]
-    BE["Web Service: backend<br/>Docker, uvicorn on PORT<br/>alembic upgrade head at start"]
-    DB[("Render PostgreSQL 16")]
-    RSEC[/"Render env vars and secrets<br/>DATABASE_URL, AI_API_KEY, APP_ACCESS_CODE,<br/>S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY"/]
+  subgraph RENDER["Render - production (HTTPS, managed TLS)"]
+    FE["Web Service bodega-web<br/>image-backed, nginx serves SPA<br/>config.js from API_BASE_URL"]
+    BE["Web Service bodega-api<br/>image-backed, uvicorn on PORT<br/>alembic upgrade head at start,<br/>health check /health"]
+    DB[("Render PostgreSQL 16<br/>bodega-db")]
+    RSEC[/"Render environment secrets<br/>DATABASE_URL, AI_API_KEY, APP_ACCESS_CODE,<br/>S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY"/]
   end
   R2[("Cloudflare R2 bucket<br/>private, signed URLs")]
   AI["Anthropic Claude API"]
   USER["Business Owner browser"]
   DEV -->|"git push / pull request"| GH
-  GH --> S1 --> S2 --> S3 --> S4
-  GSEC -.-> S4
-  S4 -->|"HTTPS deploy hook<br/>Render builds from Dockerfile"| RENDER
+  GH --> S1 & S2 & S3 & S4 & S5
+  S1 & S2 & S3 & S4 & S5 --> S6
+  S5 -->|"docker push"| GHCR
+  GSEC -.-> S6
+  S6 -->|"HTTPS deploy hook"| RENDER
+  GHCR -->|"image pull, same digest CI tested"| FE
+  GHCR -->|"image pull, same digest CI tested"| BE
+  S6 -->|"HTTPS smoke test"| FE
+  MON -->|"HTTPS smoke test"| BE
   RSEC -.-> BE
   USER -->|"HTTPS"| FE
   USER -->|"HTTPS REST"| BE
@@ -660,6 +689,7 @@ flowchart TB
 
 Source: [`07-ai-pipeline.mmd`](07-ai-pipeline.mmd)
 
+<!-- mermaid-source: 07-ai-pipeline.mmd -->
 ```mermaid
 flowchart TB
   START(["Owner submits photo or text<br/>POST /api/v1/extract"]) --> TYPE{"Exactly one of<br/>photo or text?"}

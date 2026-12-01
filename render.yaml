@@ -1,6 +1,12 @@
-# Render Blueprint (M3 8.1-8.3): two Docker web services and a managed PostgreSQL 16 database.
-# Auto-deploy is OFF: production only changes when the GitHub Actions deploy job calls the deploy hooks,
-# which happens after every check passes on main (M3 8.5).
+# Render Blueprint (M3 8.1-8.3): two image-backed web services and a managed PostgreSQL 16 database.
+# Milestone 6: production runs the Docker images CI builds, never a separate Render build. The
+# "Production Images" job pushes ghcr.io/user340383/bodega-{backend,frontend}:<commit sha>, and the
+# deploy job calls each service's deploy hook with that exact image (scripts/render_deploy.sh).
+# Render does not deploy on its own: image-backed services only change when a deploy hook is called,
+# which happens after every check passes on main. See docs/deployment.md.
+#
+# These replace the earlier Git-backed services bodega-backend and bodega-frontend (Render cannot switch
+# an existing service from a Git build to an image), so they have new names. The database is the same.
 #
 # Variables marked `sync: false` are secrets: Render asks for them when the Blueprint is first applied,
 # and they are never stored in this repository.
@@ -10,18 +16,18 @@ databases:
     databaseName: bodega
     user: bodega
     postgresMajorVersion: "16"
-    # Free databases expire after 30 days (M3 12.1). Switch to a paid plan (e.g. basic-256mb) for the demo period.
+    # Free databases expire 30 days after creation (M3 12.1); this one was created on 2026-11-08.
+    # It must be on a paid plan (e.g. basic-256mb) before then to stay up until final grades.
     plan: free
     ipAllowList: []  # Only Render services in this account can connect.
 
 services:
   - type: web
-    name: bodega-backend
-    runtime: docker
-    dockerContext: ./backend
-    dockerfilePath: ./backend/Dockerfile
+    name: bodega-api
+    runtime: image
+    image:
+      url: ghcr.io/user340383/bodega-backend:latest
     plan: free
-    autoDeploy: false
     # Render switches traffic only after /health answers 200; migrations run before it does.
     healthCheckPath: /health
     envVars:
@@ -60,20 +66,19 @@ services:
       # access-code rate limit counts that right-most entry (see app/security.py).
       - key: TRUSTED_PROXY_HOPS
         value: "1"
-      # The only CORS origin: the frontend's public URL, e.g. https://bodega-frontend.onrender.com
+      # The only CORS origin: the frontend's public URL, e.g. https://bodega-web.onrender.com
       # (fromService would give the private-network host name, which browsers cannot use).
       - key: FRONTEND_URL
         sync: false
 
   - type: web
-    name: bodega-frontend
-    runtime: docker
-    dockerContext: ./frontend
-    dockerfilePath: ./frontend/Dockerfile
+    name: bodega-web
+    runtime: image
+    image:
+      url: ghcr.io/user340383/bodega-frontend:latest
     plan: free
-    autoDeploy: false
     healthCheckPath: /
     envVars:
-      # The backend's public URL, e.g. https://bodega-backend.onrender.com; written to /config.js at start.
+      # The backend's public URL, e.g. https://bodega-api.onrender.com; written to /config.js at start.
       - key: API_BASE_URL
         sync: false

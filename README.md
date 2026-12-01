@@ -2,18 +2,44 @@
 
 A web app for small shops to capture sales from a photo or text, confirm them, and get restocking estimates. Built for COMP 425, Team Bodega.
 
+## Live app
+
+**<https://bodega-frontend-trjq.onrender.com>** (API: <https://bodega-backend-lbl7.onrender.com/health>)
+
+- **Sign-in:** the app asks for the owner access code. The instructor receives it with the submission; it is never stored in this repository.
+- **First load:** the services run on Render's free plan and sleep when idle, so the first visit can take up to a minute.
+- **How it is deployed:** every merge to `main` that passes all checks deploys the Docker images CI built, then a smoke test checks the live app. See the [deployment guide](docs/deployment.md).
+
 ## Team
 
-Each member's report lists the details of their part:
+| Member | Area | Implementation report |
+|---|---|---|
+| Luis Heyaime | application shell, Docker, CI/CD, cloud deployment | [LUIS_IMPLEMENTATION.md](docs/LUIS_IMPLEMENTATION.md) |
+| José Javier Otazu | AI ingestion and capture | [JOSE_IMPLEMENTATION.md](docs/JOSE_IMPLEMENTATION.md) |
+| Diushen Cabrera | analysis, guidance and results dashboard | [DIUSHEN_IMPLEMENTATION.md](docs/DIUSHEN_IMPLEMENTATION.md) |
+| Gabriel Marte | data and state, draft review, sales history | [GABRIEL_IMPLEMENTATION.md](docs/GABRIEL_IMPLEMENTATION.md) |
 
-- [Luis Heyaime](docs/LUIS_IMPLEMENTATION.md): application shell, Docker, CI/CD, Render deployment
-- [José Javier Otazu](docs/JOSE_IMPLEMENTATION.md): AI ingestion and capture
-- [Diushen Cabrera](docs/DIUSHEN_IMPLEMENTATION.md): analysis, guidance and results dashboard
-- [Gabriel Marte](docs/GABRIEL_IMPLEMENTATION.md): data and state, draft review, sales history
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [Requirements specification](docs/requirements.md) | Milestone 2 requirements, updated, with added, changed and dropped requirements |
+| [Design document](docs/design.md) | architecture, API, data model and every Mermaid diagram of the final system |
+| [AI feature](docs/ai-feature.md) | what the AI does, models, failure handling, evaluation, limitations and ethics |
+| [Testing](docs/testing.md) | test strategy, how to run each kind of test, results, acceptance testing, traceability |
+| [Deployment guide](docs/deployment.md) | cloud setup, deployed-system diagram, CI/CD pipeline, environment variables, deploy and roll back |
+| [User guide](docs/user-guide.md) | how the owner completes the main tasks |
+
+Supporting material:
+- [Traceability matrix](docs/TRACEABILITY.md)
+- [Integration decisions](docs/INTEGRATION_DECISIONS.md)
+- [Data dictionary](docs/DATA_DICTIONARY.md)
+- [Privacy and retention](docs/privacy.md)
+- [Manual tests](docs/manual-tests.md)
+- [Mermaid sources](docs/architecture/)
+- [Verification evidence](docs/verification/)
 
 The app's pages are `/login`, `/capture` (Photo, Text, Enter manually), `/review/:submissionId`, `/drafts`, `/history` and `/analysis`.
-
-**Integration status:** this branch integrates all four members' Milestone 4 work against `WorkDivision.docx` (the Milestone 4 deliverables) and the final Milestone 3 design. See the [Milestone 4 deliverable mapping](docs/TRACEABILITY.md#milestone-4--workdivision-deliverables-review-of-2026-11-10) for each deliverable's implementation, test evidence and open items, the [integration decisions](docs/INTEGRATION_DECISIONS.md), [requirements traceability](docs/TRACEABILITY.md), the [data dictionary](docs/DATA_DICTIONARY.md) and [privacy and retention](docs/privacy.md). Production runs on Render (see `render.yaml` and the deployment section of Luis's report); code reaches production only through the GitHub Actions deploy job after every check passes on `main`.
 
 ## Start locally
 
@@ -66,13 +92,30 @@ bodega/
 │   ├── src/auth/, src/api/, src/layout/   access-code session, API client, application shell
 │   ├── eslint.config.js      JavaScript lint rules
 │   └── Dockerfile            dev server for Compose; nginx image for production
-├── docs/                     team reports, SRS, traceability, privacy, architecture diagrams, manual tests
-├── scripts/                  test-all.ps1 (all tests), production-topology and requirement measurement scripts
-├── .github/workflows/ci.yml  CI: tests, lint, type check, smoke test, image builds, Render deploy
+├── docs/                     documentation package (see Documentation), team reports, diagrams, evidence
+├── scripts/                  test-all.ps1 (all tests), deploy and live smoke test, measurement scripts
+├── .github/workflows/        ci.yml (checks, GHCR images, Render deploy), rollback.yml, monitor.yml
 ├── docker-compose.yml        local application: PostgreSQL, MinIO, backend, frontend
 ├── compose.test.yml          isolated test stack (temporary PostgreSQL and MinIO)
 ├── compose.prodcheck.yml     production-topology checks
-└── render.yaml               Render deployment blueprint
+└── render.yaml               Render Blueprint: image-backed services and PostgreSQL
+```
+
+## Deployment
+
+Production runs on Render: the web app (nginx), the API (uvicorn) and PostgreSQL 16, with photos in Cloudflare R2. CI builds both Docker images once, tests them, and pushes them to the GitHub Container Registry tagged with the commit. On a green push to `main`, the deploy job:
+
+1. deploys those exact images to Render;
+2. waits until both services report the new commit;
+3. runs [`scripts/deploy_smoke.py`](scripts/deploy_smoke.py) against the live URLs;
+4. rolls back automatically if the smoke test fails.
+
+A manual rollback workflow and an hourly uptime check are in `.github/workflows/`. Full details, including environment variable names and the rollback steps, are in the [deployment guide](docs/deployment.md).
+
+To smoke-test the live app by hand:
+
+```sh
+python scripts/deploy_smoke.py --api https://bodega-backend-lbl7.onrender.com --web https://bodega-frontend-trjq.onrender.com
 ```
 
 ## Running the tests
