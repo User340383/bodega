@@ -156,6 +156,10 @@ jobs:
           docker network create prod
           docker run -d --name db --network prod -e POSTGRES_DB=bodega -e POSTGRES_USER=bodega \
             -e POSTGRES_PASSWORD=ci-only-password postgres:16
+          # The backend exits if the database refuses its first connection, so wait for PostgreSQL.
+          # Over TCP: during first-start initialization the server accepts only local socket connections.
+          for attempt in $(seq 1 60); do docker exec db pg_isready -q -h 127.0.0.1 -U bodega -d bodega && break; sleep 1; done
+          docker exec db pg_isready -h 127.0.0.1 -U bodega -d bodega
           docker run -d --name api --network prod -p 8000:8000 \
             -e DATABASE_URL=postgresql://bodega:ci-only-password@db:5432/bodega \
             -e APP_ACCESS_CODE=ci-only-access-code -e OWNER_ID=00000000-0000-4000-8000-000000000001 \
