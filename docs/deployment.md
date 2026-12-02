@@ -193,7 +193,7 @@ The original services `bodega-backend` and `bodega-frontend` let Render build im
 
 ## 10. Keeping the app up until final grades
 
-- **Database expiry.** Render's free PostgreSQL expires 30 days after it is created. `bodega-db` was created on 2026-11-08, so it expires around **2026-12-08**. Before then, upgrade it in Render (`bodega-db` → **Upgrade**, for example to *basic-256mb*) and change `plan:` in `render.yaml` to match. Upgrading keeps the data. Otherwise the database and its data are deleted.
+- **Database plan.** `bodega-db` was moved from the free plan (which expires 30 days after creation) to *basic-256mb* on 2026-12-02, and `render.yaml` matches. The data is kept; it no longer expires.
 - **Cold starts.** Free web services sleep after 15 minutes without traffic. The first request then takes about 30 to 60 seconds while the service wakes, and the API measured 27 s on 2026-11-30. The app still works, just slowly at first. The Starter plan for `bodega-api` removes the delay. Open the app a minute before any demo or grading session.
 - **Instance hours.** The free services share 750 hours a month. Hourly monitoring plus normal use stays within that.
 

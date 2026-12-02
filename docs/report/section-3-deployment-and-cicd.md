@@ -49,5 +49,5 @@ Render provides managed TLS certificates and redirects HTTP to HTTPS. Both servi
 ## 3.5 Notes
 
 - **Free plan limits.** The web services sleep after 15 minutes idle, so the first request takes up to about a minute.
-- **Database plan.** The database was moved to a paid plan so it stays available until final grades are posted. *(Confirm before submitting.)*
+- **Database plan.** The database runs on the paid basic-256mb plan, so it stays available until final grades are posted.
 - **NFR-703.** Adding uvicorn worker processes was investigated and rejected. It cannot help on a fractional-CPU instance, and it would weaken the per-process rate limit (docs/deployment.md §11).
