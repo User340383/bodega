@@ -16,9 +16,10 @@ databases:
     databaseName: bodega
     user: bodega
     postgresMajorVersion: "16"
-    # Free databases expire 30 days after creation (M3 12.1); this one was created on 2026-11-08.
-    # It must be on a paid plan (e.g. basic-256mb) before then to stay up until final grades.
-    plan: free
+    # Upgraded from free on 2026-12-02: free databases expire 30 days after creation (M3 12.1), and the
+    # app must stay up until final grades. Keep this equal to the plan in Render, or a Blueprint sync
+    # would try to change it.
+    plan: basic-256mb
     ipAllowList: []  # Only Render services in this account can connect.
 
 services:
