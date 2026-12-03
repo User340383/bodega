@@ -4,7 +4,7 @@ A web app for small shops to capture sales from a photo or text, confirm them, a
 
 ## Live app
 
-**<https://bodega-frontend-trjq.onrender.com>** (API: <https://bodega-backend-lbl7.onrender.com/health>)
+**<https://bodega-web-7r8o.onrender.com>** (API: <https://bodega-api-immu.onrender.com/health>)
 
 - **Sign-in:** the app asks for the owner access code. The instructor receives it with the submission; it is never stored in this repository.
 - **First load:** the services run on Render's free plan and sleep when idle, so the first visit can take up to a minute.
@@ -115,7 +115,7 @@ A manual rollback workflow and an hourly uptime check are in `.github/workflows/
 To smoke-test the live app by hand:
 
 ```sh
-python scripts/deploy_smoke.py --api https://bodega-backend-lbl7.onrender.com --web https://bodega-frontend-trjq.onrender.com
+python scripts/deploy_smoke.py --api https://bodega-api-immu.onrender.com --web https://bodega-web-7r8o.onrender.com
 ```
 
 ## Running the tests

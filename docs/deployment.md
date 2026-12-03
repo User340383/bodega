@@ -8,13 +8,11 @@ This guide explains how Bodega runs in the cloud, how a change reaches productio
 
 | Part | Public URL | Platform |
 |---|---|---|
-| Web app (start here) | <https://bodega-frontend-trjq.onrender.com> | Render web service, Docker image (nginx) |
-| API | <https://bodega-backend-lbl7.onrender.com> (`/health`, `/version`, `/docs`) | Render web service, Docker image (uvicorn) |
+| Web app (start here) | <https://bodega-web-7r8o.onrender.com> | Render web service `bodega-web`, CI-built Docker image (nginx) |
+| API | <https://bodega-api-immu.onrender.com> (`/health`, `/version`, `/docs`) | Render web service `bodega-api`, CI-built Docker image (uvicorn) |
 | Database | private, reachable only by the API | Render PostgreSQL 16 (`bodega-db`) |
 | Photo storage | private bucket, signed URLs only | Cloudflare R2 (S3 API) |
 | AI | outbound only | Anthropic Claude API |
-
-> **URLs after the image migration.** The URLs above are the original Git-built services. Section 9 replaces them with the image-backed services `bodega-api` and `bodega-web`. Render assigns their exact host names, and after that step this table, the README and the GitHub variables `PRODUCTION_API_URL` and `PRODUCTION_WEB_URL` must show the new ones.
 
 Every part runs in the cloud. The owner signs in with the access code. Demo login details are given to the instructor separately, never in the repository.
 
@@ -175,6 +173,8 @@ Render terminates TLS with managed certificates for every `onrender.com` host, a
 The monitor runs hourly, not more often, because every check wakes the free-plan services, which share 750 free instance hours a month.
 
 ## 9. One-time setup: switch Render to the CI images
+
+*Done on 2026-12-03. The first image deploy through the pipeline (the "Roll back production" workflow, run [47031360021](https://github.com/User340383/bodega/actions/runs/47031360021)) passed 12/12 live checks. These steps stay here for rebuilding the setup in a new Render account.*
 
 The original services `bodega-backend` and `bodega-frontend` let Render build images from the Dockerfiles. Milestone 6 requires production to run the images CI builds. Render cannot change an existing service from a Git build to an image, so the Blueprint now defines two image-backed services, `bodega-api` and `bodega-web`, which reuse the same database. A repository admin with access to the Render account does this once:
 
