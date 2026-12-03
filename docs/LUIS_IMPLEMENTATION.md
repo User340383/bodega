@@ -172,3 +172,7 @@ Reviewed against `WorkDivision.docx` and the final Milestone 3; the full mapping
 - **Manual steps for a Render and GitHub admin:**
   - the one-time switch to the image services (`docs/deployment.md` §9);
   - upgrading `bodega-db` before its free plan expires around 2026-12-08.
+- **2026-12-03, live on the CI images:**
+  - Render runs the image-backed `bodega-api` (<https://bodega-api-immu.onrender.com>) and `bodega-web` (<https://bodega-web-7r8o.onrender.com>) on `bodega-db`, which is now on the paid basic-256mb plan.
+  - The deploy hook secrets and the `PRODUCTION_*` variables are set.
+  - The first pipeline deploy (rollback workflow, commit `4347d73`) passed 12/12 live checks.
