@@ -199,7 +199,7 @@ The original services `bodega-backend` and `bodega-frontend` let Render build im
 
 ## 11. Performance note: backend worker processes (NFR-703)
 
-NFR-703 asks for the analysis p95 to be at most 3.0 s with 5,000 records and 10 concurrent sessions. `scripts/prodcheck.py` measured **2.289 s** on the production images locally (12 CPU cores), and the record seeding was corrected on 2026-11-30 so all 5,000 records fall inside the analysis window. Running more uvicorn workers (`--workers N`) was investigated and **not adopted**:
+NFR-703 asks for the analysis p95 to be at most 3.0 s with 5,000 records and 10 concurrent sessions. On the production images locally, the k6 load test measured **p95 1.07 s** (1.22 s with the API limited to 1 CPU) and the browser refresh-to-display **1.42 s** on the SRS 4G profile (`verification/data-storage-2026-11-30.txt`), and the record seeding was corrected on 2026-11-30 so all 5,000 records fall inside the analysis window. Running more uvicorn workers (`--workers N`) was investigated and **not adopted**:
 
 - **The work is CPU-bound.** `GET /analysis` is a synchronous endpoint doing pandas and Python work in one process. Concurrent requests share that process's CPU under the GIL. Extra worker processes only help when the instance has spare cores. Render's free instance has 0.1 CPU and Starter 0.5 CPU, so a second worker adds memory and no speed. Only plans with 2 or more CPUs (Pro) could gain anything.
 - **Several workers would break guarantees.**

@@ -150,10 +150,10 @@ All timings follow the SRS 5 rule: at least 50 trials, the 95th percentile, and 
 |---|---|---|
 | NFR-701 | V | `prodcheck.py`: 50 invalid submissions over 10 concurrent sessions, production image: **p95 0.051 s** (≤ 2.0) |
 | NFR-702 | V | `browser_nfr.mjs`: 50 trials of 50-row drafts in Edge on the 4G profile: **p95 0.087 s** after the AI response (≤ 8.0). The AI was the mock, which the SRS allows ("stubbed AI response"). |
-| NFR-703 | **P** | Fails on a 4-CPU Docker host: p95 4.252–5.865 s (2026-11-28, three runs) and 5.416 s (2026-11-29), limit ≤ 3.0 s; `main` measured 13.843 s on the same host. `build_analysis` is 7× faster. The remaining time is the snapshot rewrite (Gabriel), JSON encoding (shared `main.py`) and one server process (Luis); see `verification/final-validation-2026-11-28.txt`. M2 section 5 "normal load" (up to 10 concurrent sessions) applies. **Needs those changes, then the Render measurement.** |
+| NFR-703 | **P** | 2026-11-30, production images, 5,000 records, 10 sessions: k6 API p95 **1.07 s** (also 1.22 s with the API limited to 1 CPU) and refresh-to-display p95 **1.42 s** on the SRS 4G profile with 4× CPU throttle (`verification/data-storage-2026-11-30.txt`), limit ≤ 3.0 s. Earlier fails (4.3–5.9 s on 2026-11-28/29) were fixed by batched snapshots and faster analysis. More uvicorn workers were investigated and not adopted (`deployment.md` §11). **Not yet measured on Render.** |
 | NFR-704 | V | 2026-11-29: 50 dashboard opens, 5,000 records / 100 items; 10/5 Mbps, 100 ms, CPU 4×, cache off: **p95 2.881 s and 2.663 s** (≤ 3.0) with the exact-values tables built on opening (page 29,559 → 15,047 nodes). Thin margin on this host: before that change one run measured 3.153 s. Emulated network and phone, not a physical phone. |
 | NFR-705 | V | 2026-11-28: indicators p95 0.193 s (extraction) and 0.474 s (guidance) (≤ 1.0); guidance outcome p95 1.662 s (≤ 16); 61 s / 15 s deadlines asserted |
-| NFR-711 | P | HSTS on API and nginx (tested). **TLS 1.2+ and the HTTP→HTTPS redirect need the deployed Render service.** |
+| NFR-711 | V | HSTS on API and nginx (tested). Live: Render serves TLS (managed certificates) and answers plain HTTP with 301 to HTTPS on both services; `scripts/deploy_smoke.py` checks the redirect and HSTS after every deploy and hourly (`monitor.yml`). |
 | NFR-712 | V | gitleaks: 0 leaks in all commits and branches, the working tree, and the built browser bundle; CI runs both |
 | NFR-713 | V | `test_grounding`, `test_llm_provider` (payload inspected) |
 | NFR-714 | V | `test_invalid_inputs`: 30 of 30 rejected server-side |
@@ -161,7 +161,7 @@ All timings follow the SRS 5 rule: at least 50 trials, the 95th percentile, and 
 | NFR-716 | P | Anthropic's published API terms recorded and assessed on 2026-12-03 (`privacy.md` §3): no training by default, deletion within 30 days, except inputs flagged for Usage Policy enforcement (up to 2 years). **The key's account owner still ticks the account checklist**; production sends nothing until `AI_API_KEY` is set (D-38). |
 | NFR-717 | V | `test_masking`: 50-case set plus AC-19 and punctuation cases; numbers under 7 digits unchanged |
 | NFR-718 | V | `test_security`, including the spoofed X-Forwarded-For regression |
-| NFR-721 | **B** | Needs the deployment and a 5-minute monitor over the demo windows |
+| NFR-721 | **P** | Deployed on Render since 2026-12-03; `monitor.yml` runs the live smoke test hourly. `scripts/availability_check.py` measures a window with the SRS 5-minute checks. **No demonstration or grading window measured yet.** |
 | NFR-722 | V | `test_resilience`: AC-05/07/12/18/21 functions with no provider |
 | NFR-723 | P | Fields tested on AI, storage, database and HTTP failures, with 0 sensitive values. **30-day log retention depends on the Render plan.** |
 | NFR-724 | V | `test_resilience`: 20 + 20 forced timeouts, 0 orphan rows |
@@ -174,7 +174,7 @@ All timings follow the SRS 5 rule: at least 50 trials, the 95th percentile, and 
 | NFR-753 | P | "0 ungrounded displayed" is enforced and tested. "≥ 80% displayable" needs the real provider: `python -m benchmarks.guidance_benchmark --provider claude` runs M2's 20 benchmark sales histories (one request each), re-checks every displayed wording independently and records why provider calls failed. Tested in `test_guidance_benchmark.py`, but **not run: no key**. |
 | NFR-761 | P | Core workflow (sign-in, manual entry, capture → review → confirm, history, dashboard, delete-all) plus layout passes in **Chromium 131, Firefox 132, WebKit 18.2** and Android/iPhone emulation (`docs/verification/NFR-761-browser-engines.txt`). Edge (Chromium) on Windows runs the NFR-70x timings. **Branded Chrome/Safari/Firefox desktop releases and physical Android 10+/iOS 16+ devices were not tested.** |
 
-**16 V, 6 P, 4 B** (NFR-703 moved from V to P on 2026-11-28; NFR-716 moved from B to P on 2026-12-03).
+**17 V, 6 P, 3 B** (NFR-703 moved from V to P on 2026-11-28; NFR-716 moved from B to P on 2026-12-03; on 2026-12-04 NFR-711 moved from P to V and NFR-721 from B to P after the deployment).
 
 ## 3. Milestone 3 design conformance
 
@@ -186,7 +186,7 @@ All timings follow the SRS 5 rule: at least 50 trials, the 95th percentile, and 
 | Lifecycle (5.6) | V | 36 pairs tested |
 | Sequences SD-01–04 (6) | V | Mocked AI |
 | Data design (7) | V | ERD shape since 006; models checked against the migrated schema |
-| Deployment and DevOps (8) | P | Production topology checked locally (`prodcheck`). **Not deployed; branch protection unverifiable here.** |
+| Deployment and DevOps (8) | V | Live on Render since 2026-12-03 from the CI-built images; continuous delivery with a post-deploy smoke test and automatic rollback; `main` ruleset with 1 review and 5 required checks (`deployment.md`). |
 | AI pipeline, privacy, grounding (9) | V\* | |
 | Appendix A sources in `docs/architecture/` | V | Recovered from the PDF and render-checked |
 
