@@ -92,7 +92,7 @@ The rule: **an AI failure never blocks the owner and never shows an error page.*
 
 ### 6.1 Automated tests (run on every commit in CI)
 
-314 backend tests cover the AI paths (`test_privacy`, `test_masking`, `test_invalid_inputs`, `test_ingestion`, `test_resilience`, `test_grounding`, `test_llm_provider`, `test_guidance_benchmark`, `test_benchmark_harness`, `test_vision_output_to_guidance`). Highlights:
+335 backend tests cover the AI paths (`test_vision_adapter`, `test_privacy`, `test_masking`, `test_invalid_inputs`, `test_ingestion`, `test_resilience`, `test_grounding`, `test_llm_provider`, `test_guidance_benchmark`, `test_benchmark_harness`, `test_vision_output_to_guidance`). Highlights:
 
 | Check | Result |
 |---|---|
@@ -102,6 +102,7 @@ The rule: **an AI failure never blocks the owner and never shows an error page.*
 | Forced provider timeouts (NFR-724) | 20 of 20 end in manual entry, 0 orphan rows |
 | Model receives only sanitized or masked data | Pass (inspected in the mock's call log) |
 | Guidance payload contains only names and figures (NFR-713) | Pass (payload inspected) |
+| Claude extraction adapter, with a fake client: request shape (strict tool, `tool_choice: auto`, no `temperature`, refusal fallback), every SDK error mapped to retry or manual entry, refusals, replies without the tool call, schema-invalid output | 21 of 21 pass; every branch of the adapter covered |
 
 ### 6.2 Benchmark set (NFR-751, NFR-752)
 
