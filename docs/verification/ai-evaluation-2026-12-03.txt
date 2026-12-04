@@ -1,0 +1,77 @@
+AI evaluation run, 2026-12-03 (José Javier Otazu)
+==================================================
+
+Environment: Docker Desktop 29.9.2, image bodega-gabriel-test-backend-tests (compose.test.yml),
+Python 3.12, Pillow 12.3.0, anthropic 2.6.0. Branch jose/m6-ai-evaluation-privacy.
+No AI_API_KEY was available, so every run below uses the mock provider or no provider.
+
+Commands:
+  python -m benchmarks.synthetic_set /tmp/bench            (seed 425: 20 readable + 10 unreadable photos, 20 messages)
+  python -m benchmarks.extraction_benchmark /tmp/bench --provider mock
+  python -m benchmarks.extraction_benchmark /tmp/bench --provider claude   (no key: refuses, exit 1, no call made)
+  python -m benchmarks.guidance_benchmark --provider mock
+
+How to read the mock result: MockVisionModel cannot read photos and returns two labelled sample
+rows for every photo, so it must fail NFR-751 and NFR-752 on photos. Its text parser is a simple
+regular expression. The run validates the harness, the privacy steps and the scoring, not any
+model's reading quality. Masking (contactsMasked, salesLinesKeptIntact) is the production
+mask_text and does not depend on the provider.
+
+Extraction benchmark (JSON log lines removed):
+== mock ==
+{
+  "pages": 30,
+  "provider": "mock",
+  "model": "mock",
+  "NFR-751": {
+    "highFields": 80,
+    "highCorrect": 6,
+    "precision": 0.075,
+    "target": 0.95,
+    "passed": false
+  },
+  "NFR-752": {
+    "unreadablePages": 10,
+    "noRows": 0,
+    "rate": 0.0,
+    "target": 0.9,
+    "passed": false
+  },
+  "photoStatuses": {
+    "NEEDS_VERIFICATION": 30
+  },
+  "readableValuesExpected": 324,
+  "readableValuesPrefilledCorrectly": 8,
+  "maxSecondsPerPhoto": 0.0,
+  "text": {
+    "messages": 20,
+    "highFields": 161,
+    "highCorrect": 159,
+    "precision": 0.9875776397515528,
+    "valuesExpected": 159,
+    "valuesPrefilledCorrectly": 159,
+    "contactsToMask": 10,
+    "contactsMasked": 10,
+    "salesLinesKeptIntact": 53,
+    "salesLines": 53
+  }
+}
+== claude without key ==
+AI_API_KEY is not set: a real-provider benchmark needs an authorized key.
+exit=1
+== hashes ==
+dbe4f27b0fe1a0856b698edb232b64305a6a77a54a2c6e305124cab7b39e31bd  truth.json
+9ab4a8bc8272b5fd9df961f872230eb199699da3c0726a7e27ba75c5ce2e5609  messages.json
+638106b95da15e3e7bbfa4e665661adea4964a98096b1b99e505259077f681fe  page01_printed.jpg
+78253df6acd77c9b719daffca33cb13c0bd639bffccd209a85fafa3e3bd96a57  unreadable01_blur.jpg
+
+Guidance benchmark, mock provider (NFR-753 harness, Diushen Cabrera):
+  displayable 20/20 (rate 1.0), ungroundedDisplayed 0, providerFailures {}, passed true
+  targets: displayableRate >= 0.8, ungroundedDisplayed == 0
+
+Synthetic set visually reviewed: readable pages legible with no overlapping lines; the 10
+unreadable pages carry no legible values (blur, camera shake, near-black with noise, washed-out
+glare, blank, noise, 48x24 px, torn margin, smeared ink, near-zero contrast with blur).
+
+NOT RUN (needs an authorized AI_API_KEY; see docs/ai-feature.md section 6.3):
+  NFR-751 and NFR-752 with claude-sonnet-5-5, NFR-753 with claude-haiku-5-5, scripts/live_ai_check.py.

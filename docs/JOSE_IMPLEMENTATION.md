@@ -109,3 +109,13 @@ Reviewed against `WorkDivision.docx` and the final Milestone 3; the full mapping
 
 - **Your deliverables are complete locally** with the mock model: `/extract`, validation (10 MiB), EXIF stripping, masking, 30 s timeout with one retry, the security tests and the capture UI. Real Claude extraction still needs an authorized `AI_API_KEY`.
 - **Changes in your files, for your review:** extraction no longer rounds or clamps numbers (D-31: 1.234 was shown as 1.23). The owner-facing fallback texts are now M3 9.4's (D-33). Masking keeps M3's 10-digit rule and adds `809 555 1234`, `(809) 555 1234` and a leading `1-` (D-28). A separate retry endpoint that had been added was removed again (D-29): M3 has no such transition, and the in-request retry is unchanged.
+
+## 10. Milestones 5–6 (2026-12-03, branch `jose/m6-ai-evaluation-privacy`)
+
+- **AI feature document:** [ai-feature.md](ai-feature.md) is the primary record of what the AI does, the models, failure handling, evaluation, limitations and ethics. Report drafts: [Section 5](report/section-5-ai-feature.md) and [Section 8](report/section-8-future-work.md).
+- **Request shape verified** against the current Anthropic API: Sonnet 5.5 and Haiku 5.5 reject forced `tool_choice` and non-default `temperature`, so the strict-tool, `tool_choice: auto` design stands; the server-side refusal fallback (`fallbacks: "default"`) is valid for Sonnet 5.5. Diagram 7 no longer says "forced tool output".
+- **NFR-716:** Anthropic's published API data terms recorded in [privacy.md §3](privacy.md#3-provider-terms-nfr-716) with quotes and links. The account checklist stays open for the key's owner.
+- **Production AI switch (D-38):** `render.yaml` now sets `AI_PROVIDER=claude`; nothing is sent until Luis adds `AI_API_KEY` in Render ([deployment.md §13](deployment.md#13-turning-on-the-ai-provider)).
+- **Benchmark set:** `benchmarks/synthetic_set.py` builds the SRS-sized set (20 readable + 10 unreadable photos, 20 messages with 10 contacts). `extraction_benchmark.py` now also scores messages, contact masking, outcomes and latency. Five new tests in `test_benchmark_harness.py`.
+- **Results:** mock and no-provider runs validate the harness; masking 10/10 contacts and 53/53 sales lines intact ([evidence](verification/ai-evaluation-2026-12-03.txt)). **The Claude runs (NFR-751/752/753, FR-201 live check) are not done: no authorized key was available.**
+- **Fixed:** `privacy.md` §4 said `809 555 1234` was not masked; the code and tests mask it (D-28). The section now lists exactly what is and is not masked.

@@ -36,11 +36,12 @@ services:
         fromDatabase:
           name: bodega-db
           property: connectionString
-      # Empty = no AI provider: extraction falls back to manual entry, guidance to "Standard advice".
-      # Set to "claude" only after the account owner records the provider's data-use and retention
-      # terms in docs/privacy.md section 3 (NFR-716); sending sales data before that would breach it.
+      # "claude" selects the real provider, but nothing is sent until AI_API_KEY is set: without
+      # a key, extraction falls back to manual entry and guidance to "Standard advice" (D-38).
+      # Set AI_API_KEY only after the key's account owner confirms docs/privacy.md section 3
+      # (NFR-716). To switch AI off again, clear AI_API_KEY or set AI_PROVIDER to "".
       - key: AI_PROVIDER
-        value: ""
+        value: claude
       - key: AI_API_KEY
         sync: false
       - key: AI_EXTRACTION_MODEL

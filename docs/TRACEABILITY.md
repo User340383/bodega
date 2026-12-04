@@ -158,7 +158,7 @@ All timings follow the SRS 5 rule: at least 50 trials, the 95th percentile, and 
 | NFR-713 | V | `test_grounding`, `test_llm_provider` (payload inspected) |
 | NFR-714 | V | `test_invalid_inputs`: 30 of 30 rejected server-side |
 | NFR-715 | V | Purge tested; 30 days per M3 (the SRS text says 24 h) |
-| NFR-716 | **B** | The provider's published terms must be checked by the account owner (`privacy.md` §3). Production ships with AI off (D-19). |
+| NFR-716 | P | Anthropic's published API terms recorded and assessed on 2026-12-03 (`privacy.md` §3): no training by default, deletion within 30 days, except inputs flagged for Usage Policy enforcement (up to 2 years). **The key's account owner still ticks the account checklist**; production sends nothing until `AI_API_KEY` is set (D-38). |
 | NFR-717 | V | `test_masking`: 50-case set plus AC-19 and punctuation cases; numbers under 7 digits unchanged |
 | NFR-718 | V | `test_security`, including the spoofed X-Forwarded-For regression |
 | NFR-721 | **B** | Needs the deployment and a 5-minute monitor over the demo windows |
@@ -170,11 +170,11 @@ All timings follow the SRS 5 rule: at least 50 trials, the 95th percentile, and 
 | NFR-732 | V | Edge at 360/768/1280/1920: no overflow, text ≥ 16 px, targets ≥ 44 px, 0 axe WCAG 2.1 AA violations |
 | NFR-733 | **B** | Needs 5 first-time participants |
 | NFR-734 | V | Displayed advice ≤ 150 words and grade ≤ 8 for any number of items: the items with the highest suggested stock that fit; AI wording over the limits is withheld. Tested in `test_readability`. |
-| NFR-751, NFR-752 | **B** | The harness is ready (`benchmarks/`). It needs an authorized key and the benchmark photos; the SRS asks for 30 photos and 20 messages, and no real sales-log photos exist in the repository or workspace. |
+| NFR-751, NFR-752 | **B** | Harness and the SRS-sized set are ready: `benchmarks/synthetic_set.py` (20 readable + 10 unreadable synthetic photos, 20 messages) and `benchmarks/extraction_benchmark.py`, tested in `test_benchmark_harness.py`. Mock and no-provider runs on 2026-12-03 validate the harness and show 10/10 contacts masked, 53/53 sales lines intact (`verification/ai-evaluation-2026-12-03.txt`). **The Claude run needs an authorized key** (`ai-feature.md` §6.3). |
 | NFR-753 | P | "0 ungrounded displayed" is enforced and tested. "≥ 80% displayable" needs the real provider: `python -m benchmarks.guidance_benchmark --provider claude` runs M2's 20 benchmark sales histories (one request each), re-checks every displayed wording independently and records why provider calls failed. Tested in `test_guidance_benchmark.py`, but **not run: no key**. |
 | NFR-761 | P | Core workflow (sign-in, manual entry, capture → review → confirm, history, dashboard, delete-all) plus layout passes in **Chromium 131, Firefox 132, WebKit 18.2** and Android/iPhone emulation (`docs/verification/NFR-761-browser-engines.txt`). Edge (Chromium) on Windows runs the NFR-70x timings. **Branded Chrome/Safari/Firefox desktop releases and physical Android 10+/iOS 16+ devices were not tested.** |
 
-**16 V, 5 P, 5 B** (NFR-703 moved from V to P on 2026-11-28).
+**16 V, 6 P, 4 B** (NFR-703 moved from V to P on 2026-11-28; NFR-716 moved from B to P on 2026-12-03).
 
 ## 3. Milestone 3 design conformance
 
