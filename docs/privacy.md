@@ -38,32 +38,54 @@ storage outage, stale sweep, deletion).
 Milestone 3 section 3 clarified this to 30 days after upload. The code follows Milestone 3, and
 the SRS text should be updated to match.
 
-## 3. Provider terms (NFR-716) — NOT YET RECORDED
+## 3. Provider terms (NFR-716)
 
-NFR-716 allows only a provider whose published terms say that submitted data is not used for
-training and is kept no more than 30 days. Those terms depend on the agreement on the account
-that issues `AI_API_KEY`. Nobody has checked that account yet, and this repository does not state
-the terms from memory.
+NFR-716 allows only a provider whose terms say that submitted data is not used for training and
+is kept no more than 30 days. Bodega's provider is the Anthropic API (Claude). It is called only
+from the backend with `AI_API_KEY`, so the API's commercial terms apply, not the consumer Claude
+app's.
 
-Before launch, the account owner must fill in this section:
+**Published terms, checked on 2026-12-03 by José Javier Otazu:**
 
-- [ ] Provider account and agreement in force (for example the Anthropic Commercial Terms):
-- [ ] Training on API inputs/outputs (quote and link):
-- [ ] Retention period for API inputs/outputs (quote and link):
-- [ ] Zero-data-retention or other addendum, if any:
-- [ ] Date checked, and who checked it:
+| Question | What Anthropic publishes | Source |
+|---|---|---|
+| Training | "By default, we will not use your inputs or outputs from our commercial products" to train models; the Anthropic API is named as a commercial product. Exceptions: feedback the customer explicitly sends (Bodega sends none) and data the customer chooses to allow. | [Is my data used for model training?](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training) (updated 2026-08-18) |
+| Retention | "We automatically delete inputs and outputs on our backend within 30 days of receipt or generation." | [How long do you store my organization's data?](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) (updated 2026-07-01) |
+| Exceptions to 30 days | Longer only when the customer uses a longer-retention service (for example the Files API, which Bodega does not use), has agreed otherwise (for example zero data retention), when needed to enforce the Usage Policy (inputs flagged by trust and safety systems are kept up to 2 years), or when required by law. | same page |
 
-Until this is done, NFR-716 is **unverified**, and production should keep `AI_PROVIDER` unset or
-on `mock`. In that case extraction falls back to manual entry and guidance uses Standard advice.
+**Assessment.** For Bodega's traffic, the published terms meet NFR-716: no training, deletion
+within 30 days. The one gap is the Usage Policy exception: an input flagged by Anthropic's safety
+systems can be kept up to 2 years. Bodega sends sanitized sales-log photos, masked text and
+calculated figures, which are unlikely to be flagged, but the team cannot rule it out. A zero data
+retention agreement would remove the gap; it needs a sales agreement with Anthropic and is listed
+as future work.
+
+**Account checklist (the owner of the account that issues `AI_API_KEY`).** The published terms
+are defaults; an account can differ. Before the key is added to Render (deployment guide §13):
+
+- [ ] The account is an Anthropic API (Console) organization on the Commercial Terms, not a consumer plan.
+- [ ] The organization has not opted in to training (for example the Development Partner Program).
+- [ ] No custom retention is configured, and no Files API or other longer-retention feature is used with this key.
+- [ ] Name of the person who checked, and the date:
+
+**Status:** published terms recorded and assessed; the account checklist is still open because
+the key's account belongs to another team member. Until it is ticked, `AI_API_KEY` stays unset in
+production, which keeps all AI calls off (D-38).
 
 ## 4. Known limits
 
-- Removing metadata does not remove personal information visible in the photo itself.
-- Two reviewed refinements of that pattern: punctuation after a number no longer blocks masking
-  (D-20), and `809 555 1234`, `(809) 555 1234` and a leading `1-` are also masked (D-28). Digit
-  runs shorter than 10 are never masked, because a unit price may have 7 digits (M3 5.4).
-- The phone pattern is the precise M3 9.5 one, by team decision (M3 section 10). A number written
-  only with spaces and no country code (`809 555 1234`) is not masked. The generic SRS "7+ digits"
-  rule was rejected because it erased ordinary sales lines.
+- Removing metadata does not remove personal information visible in the photo itself, such as a
+  customer's name written on the page. The model sees it; contact details it transcribes are
+  masked before they are stored or shown.
+- The phone pattern is M3 9.5's precise one, by team decision (M3 section 10), with two reviewed
+  refinements: punctuation after a number no longer blocks masking (D-20), and `809 555 1234`,
+  `(809) 555 1234` and a leading `1-` are also masked (D-28). The generic SRS "7+ digits" rule was
+  rejected because it erased ordinary sales lines.
+- What is **not** masked, on purpose: a bare digit run shorter than 10 digits (a unit price may
+  have 7 digits, M3 5.4) and a 7-digit local number written with one space (`555 1234`), which
+  cannot be told apart from a quantity and a price. A 7-digit number with a hyphen (`555-1234`)
+  is masked.
 - Confidence scores are the model's own estimates. They decide what the owner must check; they
   never let a value skip confirmation.
+- Evaluation of masking and extraction, including the 20-message benchmark set, is in
+  [ai-feature.md](ai-feature.md).

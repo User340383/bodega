@@ -13,7 +13,7 @@ flowchart TB
   VTXT -->|"Yes"| MASK["maskText: phones and emails<br/>to [removed]"]
   MASK --> UP
   UP --> CLS["status = CLASSIFYING"]
-  CLS --> CALL["VisionModel call to Claude<br/>timeout 30 s, forced tool output"]
+  CLS --> CALL["VisionModel call to Claude<br/>timeout 30 s, strict record_sales tool<br/>(tool_choice auto)"]
   CALL --> OK{"Schema-valid<br/>response?"}
   OK -->|"Timeout, 429, 5xx, network<br/>or invalid schema: attempt 1"| RETRY["Wait 1 s, attempt 2"]
   RETRY --> CALL

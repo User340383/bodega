@@ -111,7 +111,7 @@ Values are never stored in the repository. Variables marked *secret* live only i
 |---|---|---|
 | `DATABASE_URL` | secret, from the Render database | PostgreSQL connection string |
 | `APP_ACCESS_CODE` | secret | owner access code (at least 12 characters) |
-| `AI_PROVIDER` | setting | `claude` for real AI; empty means no AI (manual entry and Standard advice, D-19) |
+| `AI_PROVIDER` | setting | `claude` (set in `render.yaml`). Real AI runs only when `AI_API_KEY` is also set; without the key, or with this empty, extraction falls back to manual entry and guidance to Standard advice (D-38) |
 | `AI_API_KEY` | secret | Anthropic API key |
 | `AI_EXTRACTION_MODEL`, `AI_GUIDANCE_MODEL` | setting | Claude model IDs |
 | `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | secret | Cloudflare R2 bucket access |
@@ -218,3 +218,22 @@ python scripts/prodcheck.py
 python scripts/deploy_smoke.py --api http://127.0.0.1:8091 --web http://127.0.0.1:8090
 docker compose -f compose.prodcheck.yml down
 ```
+
+## 13. Turning on the AI provider
+
+`render.yaml` sets `AI_PROVIDER=claude` (D-38). The live app still uses manual entry and Standard advice until the `AI_API_KEY` secret exists, so the secret is the on/off switch. Turning it on:
+
+1. **Privacy check first (NFR-716).** The owner of the Anthropic account that issues the key ticks the account checklist in [privacy.md §3](privacy.md#3-provider-terms-nfr-716): Commercial Terms, no training opt-in or Development Partner Program, no custom retention. Without that, do not add the key.
+2. **Create a key** in the Anthropic Console for that account. Optionally set a monthly spend limit for the workspace. Normal use costs cents a day.
+3. **Add the secret.** Render → `bodega-api` → **Environment** → add `AI_API_KEY`. Check that `AI_PROVIDER` is `claude`, `AI_EXTRACTION_MODEL` is `claude-sonnet-5-5` and `AI_GUIDANCE_MODEL` is `claude-haiku-5-5`. Save; Render restarts the service with the same image.
+4. **Check it.** Sign in to the live app, choose **Text** and paste `Bread 3 1.50`. The draft should show Bread, 3 and 1.50 without the "Demo mode" notice. On **Results**, advice from the AI shows no **Standard advice** label.
+5. **Record the evaluation** (see [ai-feature.md §6](ai-feature.md#6-evaluation)) with the same key set as `AI_API_KEY` in a local shell:
+   ```sh
+   python scripts/live_ai_check.py                  # from the repository root
+   cd backend
+   python -m benchmarks.synthetic_set /tmp/bench
+   python -m benchmarks.extraction_benchmark /tmp/bench --provider claude
+   python -m benchmarks.guidance_benchmark --provider claude
+   ```
+
+**To turn it off:** delete `AI_API_KEY` (or set `AI_PROVIDER` to empty) and save. Captures then go straight to manual entry and advice to Standard advice; no redeploy of the images is needed. A provider outage needs no action: each capture falls back to manual entry on its own after at most two 30-second attempts.
