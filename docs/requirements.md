@@ -22,12 +22,12 @@ No functional requirement was dropped. Identifiers are never reused.
 
 ## 2. Delivery summary
 
-| Group | Total | Delivered | Delivered, real AI not yet evaluated | Partly delivered | Not yet verified |
-|---|---|---|---|---|---|
-| Functional | 37 | 35 | 2 | 0 | 0 |
-| Non-functional | 26 | 17 | 0 | 6 | 3 |
+| Group | Total | Delivered | Partly delivered | Not yet verified |
+|---|---|---|---|---|
+| Functional | 37 | 37 | 0 | 0 |
+| Non-functional | 26 | 20 | 5 | 1 |
 
-Every functional requirement is implemented and tested. FR-201 and FR-501 are verified with a stand-in AI, which the SRS allows for acceptance tests. Their real-model quality is measured by NFR-751 to NFR-753, which need the production AI key (see [ai-feature.md](ai-feature.md) §6). The reasons for each requirement not fully delivered are in [testing.md](testing.md) §6.
+Every functional requirement is implemented and tested. FR-201 and FR-501 pass their acceptance tests with a stand-in AI, as the SRS allows, and were also checked with real Claude on 2026-12-05. Their real-model quality is NFR-751 to NFR-753, all met on the benchmark set (see [ai-feature.md](ai-feature.md) §6). The reasons for each requirement not fully delivered are in [testing.md](testing.md) §6.
 
 ## 3. Requirements
 
@@ -46,7 +46,7 @@ Wording is Milestone 2's unless the requirement was added later. Where a change 
 
 | ID | Requirement | Change since Milestone 2 | Status | Verified by |
 |---|---|---|---|---|
-| FR-201 | The system shall send each valid submitted image or text to the external AI service through the backend service and convert a successful response into draft rows containing item, quantity, and unit price fields. [IN-02] | — | Delivered; real AI not yet evaluated | AC-03, AC-14 (stubbed AI), test_vision_adapter |
+| FR-201 | The system shall send each valid submitted image or text to the external AI service through the backend service and convert a successful response into draft rows containing item, quantity, and unit price fields. [IN-02] | — | Delivered | AC-03, AC-14 (stubbed AI), test_vision_adapter; real Claude live check 2026-12-05 |
 | FR-202 | The system shall display returned draft rows and flag missing or invalid fields; a valid row requires a nonblank item, a finite quantity greater than zero, and a finite unit price greater than or equal to zero. [IN-02] | **Clarified.** Milestone 3 §3: quantity > 0 with at most 2 decimals, ≤ 99,999.99; price ≥ 0, ≤ 9,999,999.99; names 1–100 characters (D-03). Integer-only quantity rejected: bodegas sell by weight. | Delivered | AC-03, AC-04, test_database, SalesReview.test |
 | FR-203 | The system shall allow the owner to correct item, quantity, and unit price values or remove rows in the current draft before confirmation. [IN-02] | — | Delivered | AC-03, SalesReview.test |
 | FR-204 | The system shall prevent confirmation of an empty draft or any draft containing an invalid row and identify the rows or fields that require correction. [IN-02] | — | Delivered | AC-04, SalesReview.test |
@@ -87,7 +87,7 @@ Wording is Milestone 2's unless the requirement was added later. Where a change 
 
 | ID | Requirement | Change since Milestone 2 | Status | Verified by |
 |---|---|---|---|---|
-| FR-501 | The system shall request English plain-language restocking guidance from the external AI service using only the calculated item totals, recorded dates, and baseline estimates for items with sufficient history as its sales evidence. [IN-05] | — | Delivered; real AI not yet evaluated | test_llm_provider (fake client), test_grounding |
+| FR-501 | The system shall request English plain-language restocking guidance from the external AI service using only the calculated item totals, recorded dates, and baseline estimates for items with sufficient history as its sales evidence. [IN-05] | — | Delivered | test_llm_provider (fake client), test_grounding; real Claude live check 2026-12-05 |
 | FR-502 | The system shall present returned guidance alongside the calculated figures and a notice that it describes recorded sales, does not verify current stock, and requires the owner to check stock before deciding what to buy. [IN-05, IN-06] | — | Delivered | ResultsDashboard.test |
 | FR-503 | The system shall show that guidance is unavailable when generation fails or returns empty text, while retaining the saved history and calculated analysis; when no item has sufficient history, it shall show “Insufficient history” without requesting guidance. [IN-05] | **Changed.** Milestone 3 §3: when AI wording fails, the owner gets template wording from the same numbers, labeled “Standard advice”; advice is never withheld. Needs 7 logged days. | Delivered | test_resilience, test_insights_api |
 | FR-504 | The system shall check returned guidance before display and withhold it, showing only the calculated figures and the message “Guidance could not be verified,” if the text names an item that was not in the request or states a quantity that does not match a calculated total or estimate (compared at two decimal places). [IN-05, IN-07] | **Changed.** Milestone 3 §3: wording that fails the grounding check is replaced by Standard advice instead of “Guidance could not be verified”. | Delivered | test_grounding |
@@ -146,9 +146,9 @@ Wording is Milestone 2's unless the requirement was added later. Where a change 
 
 | ID | Requirement | Change since Milestone 2 | Status | Verified by |
 |---|---|---|---|---|
-| NFR-751 | At least 95% of fields prefilled without a warning (confidence ≥ 0.85, FR-207) shall match the recorded correct value, so that values shown without a warning can be relied on. | — | Not yet verified | needs the real AI run (ai-feature.md §6) |
-| NFR-752 | At least 9 of 10 deliberately unreadable test images (severely blurred, underexposed, or containing no sales log) shall result in the unreadable or no-records outcome (FR-210 or FR-205) rather than draft rows, with 0 records saved. | — | Not yet verified | needs the real AI run |
-| NFR-753 | Across 20 benchmark sales histories with eligible items, 0 displayed guidance texts shall name an item or state a quantity not present in the request (FR-504), and at least 80% of guidance requests shall produce guidance that passes the check and is displayed. | — | Partly delivered | grounding enforced and tested; displayable rate needs the real AI |
+| NFR-751 | At least 95% of fields prefilled without a warning (confidence ≥ 0.85, FR-207) shall match the recorded correct value, so that values shown without a warning can be relied on. | — | Delivered | Claude benchmark 2026-12-05: 293 of 293 HIGH fields correct (ai-feature.md §6) |
+| NFR-752 | At least 9 of 10 deliberately unreadable test images (severely blurred, underexposed, or containing no sales log) shall result in the unreadable or no-records outcome (FR-210 or FR-205) rather than draft rows, with 0 records saved. | — | Delivered | Claude benchmark 2026-12-05: 10 of 10 unreadable photos rejected |
+| NFR-753 | Across 20 benchmark sales histories with eligible items, 0 displayed guidance texts shall name an item or state a quantity not present in the request (FR-504), and at least 80% of guidance requests shall produce guidance that passes the check and is displayed. | — | Delivered | Claude benchmark 2026-12-05: 16 of 20 displayable (80%) in two runs, 0 ungrounded |
 
 ### Compatibility
 

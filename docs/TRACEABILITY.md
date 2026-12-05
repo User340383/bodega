@@ -118,7 +118,7 @@ the team decisions listed in `docs/INTEGRATION_DECISIONS.md`.
 | FR-101, FR-102 | V | `main.extract`, `privacy` → `test_acceptance` AC-01/02 (exactly 10,485,760 bytes accepted, +1 rejected), `test_invalid_inputs` |
 | FR-103 | V | → `test_invalid_inputs` (30 cases, no AI call), AC-02 |
 | FR-104 | V | `POST /manual-entries`, Enter-manually tab → AC-18, `ManualEntry.test`, smoke |
-| FR-201 | V\* | `ClaudeVisionModel` → stubbed AI only (AC-03, AC-14). **Real Claude not run.** |
+| FR-201 | V | `ClaudeVisionModel` → stubbed AI in AC-03, AC-14; real Claude Sonnet 5.5 on 2026-12-05: `live_ai_check.py` PASS (text and photo) and the 50-item benchmark (`verification/ai-evaluation-2026-12-05.txt`) |
 | FR-202–FR-204 | V | → AC-03, AC-04, `test_database` limits, `SalesReview.test` |
 | FR-205 | V | → AC-04 (service error, unreadable response, no rows) |
 | FR-206–FR-209 | V | → AC-14, AC-15 (boundaries 0.85 / 0.60 / 0.59), "Could not read — enter value" |
@@ -132,7 +132,7 @@ the team decisions listed in `docs/INTEGRATION_DECISIONS.md`.
 | FR-303 | V | → AC-05, `test_final_contract` ledger |
 | FR-304 | V | Delete all (AC-21: "5 records deleted"; other text or cancel deletes nothing) and per-submission delete → `test_acceptance`, `DeleteAllData.test`, `SalesReview.test` |
 | FR-401–FR-406 | V | M3 formulas → `test_analysis_math`, `test_insights_api` |
-| FR-501 | V\* | `ClaudeLLMService` → fake client only. **Real Claude not run.** |
+| FR-501 | V | `ClaudeLLMService` → fake client in tests; real Claude Haiku 5.5 on 2026-12-05: `live_ai_check.py` PASS and the 20-history guidance benchmark (`verification/ai-evaluation-2026-12-05.txt`) |
 | FR-502–FR-505 | V | → `test_grounding`, `test_insights_api`, `test_resilience`, `ResultsDashboard.test` |
 | FR-601, FR-602 | V | → `ResultsDashboard.test`, AC-13 |
 
@@ -170,11 +170,12 @@ All timings follow the SRS 5 rule: at least 50 trials, the 95th percentile, and 
 | NFR-732 | V | Edge at 360/768/1280/1920: no overflow, text ≥ 16 px, targets ≥ 44 px, 0 axe WCAG 2.1 AA violations |
 | NFR-733 | **B** | Needs 5 first-time participants |
 | NFR-734 | V | Displayed advice ≤ 150 words and grade ≤ 8 for any number of items: the items with the highest suggested stock that fit; AI wording over the limits is withheld. Tested in `test_readability`. |
-| NFR-751, NFR-752 | **B** | Harness and the SRS-sized set are ready: `benchmarks/synthetic_set.py` (20 readable + 10 unreadable synthetic photos, 20 messages) and `benchmarks/extraction_benchmark.py`, tested in `test_benchmark_harness.py`. Mock and no-provider runs on 2026-12-03 validate the harness and show 10/10 contacts masked, 53/53 sales lines intact (`verification/ai-evaluation-2026-12-03.txt`). **The Claude run needs an authorized key** (`ai-feature.md` §6.3). |
-| NFR-753 | P | "0 ungrounded displayed" is enforced and tested. "≥ 80% displayable" needs the real provider: `python -m benchmarks.guidance_benchmark --provider claude` runs M2's 20 benchmark sales histories (one request each), re-checks every displayed wording independently and records why provider calls failed. Tested in `test_guidance_benchmark.py`, but **not run: no key**. |
+| NFR-751 | V | Claude Sonnet 5.5 on the SRS-sized synthetic set, 2026-12-05: **293 of 293 HIGH fields correct (100%, target ≥ 95%)**; text messages 157 of 157; slowest photo 11.3 s (`verification/ai-evaluation-2026-12-05.txt`). Harness tested in `test_benchmark_harness.py`. |
+| NFR-752 | V | Same run: **10 of 10 unreadable photos rejected with no rows** (target ≥ 9 of 10). |
+| NFR-753 | V | Claude Haiku 5.5, M2's 20 benchmark histories, 2026-12-05: **16 of 20 displayable (80%, target ≥ 80%) in two runs, 0 ungrounded displayed**. A first run at 75% failed on provider output (no tool call, or thinking used up the token cap); since then the adapter forces the `write_guidance` call on Haiku (`llm.py` `tool_choice_for`). The remaining misses are grounding rejections shown as Standard advice. Thin margin: see `ai-feature.md` §6.4. |
 | NFR-761 | P | Core workflow (sign-in, manual entry, capture → review → confirm, history, dashboard, delete-all) plus layout passes in **Chromium 131, Firefox 132, WebKit 18.2** and Android/iPhone emulation (`docs/verification/NFR-761-browser-engines.txt`). Edge (Chromium) on Windows runs the NFR-70x timings. **Branded Chrome/Safari/Firefox desktop releases and physical Android 10+/iOS 16+ devices were not tested.** |
 
-**17 V, 6 P, 3 B** (NFR-703 moved from V to P on 2026-11-28; NFR-716 moved from B to P on 2026-12-03; on 2026-12-04 NFR-711 moved from P to V and NFR-721 from B to P after the deployment).
+**20 V, 5 P, 1 B** (NFR-703 moved from V to P on 2026-11-28; NFR-716 moved from B to P on 2026-12-03; on 2026-12-04 NFR-711 moved from P to V and NFR-721 from B to P after the deployment; on 2026-12-05 NFR-751 and NFR-752 moved from B to V and NFR-753 from P to V after the Claude evaluation).
 
 ## 3. Milestone 3 design conformance
 
@@ -212,7 +213,7 @@ the developer's own local database after a backup:
 | NFR-725 restart trial | `python scripts/nfr725_restart_trial.py` | **10/10**, 0 lost confirmed records |
 | Production images | `docker build` backend and frontend; run the frontend image | both build; `/capture`, `config.js` and HSTS served |
 | Secret scan | gitleaks 8.21.2 over the history and the working tree | no leaks |
-| Live Claude (`scripts/live_ai_check.py`) | — | **Not run:** no `AI_API_KEY` (shell, Windows user/machine environment, `.env` files) |
+| Live Claude (`scripts/live_ai_check.py`) | 2026-12-05 | **PASS:** text and photo extraction (Sonnet 5.5), guidance wording grounded (Haiku 5.5); `verification/ai-evaluation-2026-12-05.txt` |
 | Live R2 (`scripts/live_storage_check.py`) | — | **Not run:** no `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` |
 | Render deployment, HTTPS | — | **Not run:** no Render account access here. GitHub holds `RENDER_DEPLOY_HOOK_BACKEND/FRONTEND`, usable only by the CI deploy job on `main` |
 

@@ -1,0 +1,423 @@
+AI evaluation run with the real provider, 2026-12-05 (Luis Heyaime)
+===================================================================
+
+Environment: Windows 11, Python 3.12 (backend/.venv), anthropic 2.6.0. Branch luis/ai-on.
+Key: the production key's own Anthropic Console organization (privacy.md §3 checklist done 2026-12-05).
+Models: extraction claude-sonnet-5-5, guidance claude-haiku-5-5 (the production defaults).
+Benchmark set: python -m benchmarks.synthetic_set <folder>  (seed 425: 20 readable + 10 unreadable photos, 20 messages)
+
+1. Extraction benchmark (NFR-751, NFR-752)
+   python -m benchmarks.extraction_benchmark <folder> --provider claude
+{
+  "pages": 30,
+  "provider": "claude",
+  "model": "claude-sonnet-5-5",
+  "NFR-751": {
+    "highFields": 293,
+    "highCorrect": 293,
+    "precision": 1.0,
+    "target": 0.95,
+    "passed": true
+  },
+  "NFR-752": {
+    "unreadablePages": 10,
+    "noRows": 10,
+    "rate": 1.0,
+    "target": 0.9,
+    "passed": true
+  },
+  "photoStatuses": {
+    "NEEDS_VERIFICATION": 20,
+    "REJECTED": 10
+  },
+  "readableValuesExpected": 324,
+  "readableValuesPrefilledCorrectly": 307,
+  "maxSecondsPerPhoto": 11.28,
+  "text": {
+    "messages": 20,
+    "highFields": 157,
+    "highCorrect": 157,
+    "precision": 1.0,
+    "valuesExpected": 159,
+    "valuesPrefilledCorrectly": 159,
+    "contactsToMask": 10,
+    "contactsMasked": 10,
+    "salesLinesKeptIntact": 53,
+    "salesLines": 53
+  }
+}
+
+2. Guidance benchmark (NFR-753), before the fix: tool_choice "auto"
+   python -m benchmarks.guidance_benchmark --provider claude
+   15 of 20 displayable (75%), 0 ungrounded displayed. All 5 misses were provider-output failures,
+   not grounding rejections: 3 x "expected exactly one write_guidance call", 2 x "guidance output
+   truncated" (adaptive thinking used up max_tokens). Target not met.
+{
+  "provider": "claude",
+  "trials": 20,
+  "displayable": 15,
+  "displayableRate": 0.75,
+  "ungroundedDisplayed": 0,
+  "fallbackRules": {
+    "PROVIDER_FAILURE": 5
+  },
+  "providerFailures": {
+    "ProviderInvalidOutput: expected exactly one write_guidance call": 3,
+    "ProviderInvalidOutput: guidance output truncated": 2
+  },
+  "perScenario": {
+    "worked example: UP and STABLE": {
+      "displayable": 1
+    },
+    "single item DOWN": {
+      "displayable": 1
+    },
+    "estimate only, no trend yet": {
+      "PROVIDER_FAILURE": 1
+    },
+    "repeating averages": {
+      "displayable": 1
+    },
+    "no prior sales (UP without a percentage)": {
+      "displayable": 1
+    },
+    "stopped selling (suggested 0)": {
+      "displayable": 1
+    },
+    "five items, mixed trends": {
+      "PROVIDER_FAILURE": 1
+    },
+    "more items than 150 words hold": {
+      "PROVIDER_FAILURE": 1
+    },
+    "labels with digits and accents": {
+      "displayable": 1
+    },
+    "largest allowed quantities": {
+      "PROVIDER_FAILURE": 1
+    },
+    "exactly 7 logged days": {
+      "displayable": 1
+    },
+    "exactly +10% is STABLE": {
+      "PROVIDER_FAILURE": 1
+    },
+    "just past -10% is DOWN": {
+      "displayable": 1
+    },
+    "irregular logged dates": {
+      "displayable": 1
+    },
+    "small fractional quantities": {
+      "displayable": 1
+    },
+    "two items rising": {
+      "displayable": 1
+    },
+    "three items steady": {
+      "displayable": 1
+    },
+    "capitalization variants of one item": {
+      "displayable": 1
+    },
+    "new item next to a falling one": {
+      "displayable": 1
+    },
+    "six items at the word budget": {
+      "displayable": 1
+    }
+  },
+  "targets": {
+    "displayableRate": 0.8,
+    "ungroundedDisplayed": 0
+  },
+  "passed": false
+}
+
+3. Guidance benchmark (NFR-753), after the fix: Claude Haiku 5.5 is sent tool_choice
+   {"type": "tool", "name": "write_guidance"} (app/llm.py tool_choice_for). Two runs.
+Run 1:
+{
+  "provider": "claude",
+  "trials": 20,
+  "displayable": 16,
+  "displayableRate": 0.8,
+  "ungroundedDisplayed": 0,
+  "fallbackRules": {
+    "UNSUPPORTED_CLAIM": 2,
+    "MESSAGE_TOO_LONG": 2
+  },
+  "providerFailures": {},
+  "perScenario": {
+    "worked example: UP and STABLE": {
+      "displayable": 1
+    },
+    "single item DOWN": {
+      "displayable": 1
+    },
+    "estimate only, no trend yet": {
+      "UNSUPPORTED_CLAIM": 1
+    },
+    "repeating averages": {
+      "displayable": 1
+    },
+    "no prior sales (UP without a percentage)": {
+      "displayable": 1
+    },
+    "stopped selling (suggested 0)": {
+      "displayable": 1
+    },
+    "five items, mixed trends": {
+      "MESSAGE_TOO_LONG": 1
+    },
+    "more items than 150 words hold": {
+      "MESSAGE_TOO_LONG": 1
+    },
+    "labels with digits and accents": {
+      "displayable": 1
+    },
+    "largest allowed quantities": {
+      "displayable": 1
+    },
+    "exactly 7 logged days": {
+      "UNSUPPORTED_CLAIM": 1
+    },
+    "exactly +10% is STABLE": {
+      "displayable": 1
+    },
+    "just past -10% is DOWN": {
+      "displayable": 1
+    },
+    "irregular logged dates": {
+      "displayable": 1
+    },
+    "small fractional quantities": {
+      "displayable": 1
+    },
+    "two items rising": {
+      "displayable": 1
+    },
+    "three items steady": {
+      "displayable": 1
+    },
+    "capitalization variants of one item": {
+      "displayable": 1
+    },
+    "new item next to a falling one": {
+      "displayable": 1
+    },
+    "six items at the word budget": {
+      "displayable": 1
+    }
+  },
+  "targets": {
+    "displayableRate": 0.8,
+    "ungroundedDisplayed": 0
+  },
+  "passed": true
+}
+Run 2:
+{
+  "provider": "claude",
+  "trials": 20,
+  "displayable": 16,
+  "displayableRate": 0.8,
+  "ungroundedDisplayed": 0,
+  "fallbackRules": {
+    "UNSUPPORTED_CLAIM": 3,
+    "MESSAGE_TOO_LONG": 1
+  },
+  "providerFailures": {},
+  "perScenario": {
+    "worked example: UP and STABLE": {
+      "displayable": 1
+    },
+    "single item DOWN": {
+      "displayable": 1
+    },
+    "estimate only, no trend yet": {
+      "UNSUPPORTED_CLAIM": 1
+    },
+    "repeating averages": {
+      "displayable": 1
+    },
+    "no prior sales (UP without a percentage)": {
+      "displayable": 1
+    },
+    "stopped selling (suggested 0)": {
+      "displayable": 1
+    },
+    "five items, mixed trends": {
+      "displayable": 1
+    },
+    "more items than 150 words hold": {
+      "MESSAGE_TOO_LONG": 1
+    },
+    "labels with digits and accents": {
+      "UNSUPPORTED_CLAIM": 1
+    },
+    "largest allowed quantities": {
+      "displayable": 1
+    },
+    "exactly 7 logged days": {
+      "UNSUPPORTED_CLAIM": 1
+    },
+    "exactly +10% is STABLE": {
+      "displayable": 1
+    },
+    "just past -10% is DOWN": {
+      "displayable": 1
+    },
+    "irregular logged dates": {
+      "displayable": 1
+    },
+    "small fractional quantities": {
+      "displayable": 1
+    },
+    "two items rising": {
+      "displayable": 1
+    },
+    "three items steady": {
+      "displayable": 1
+    },
+    "capitalization variants of one item": {
+      "displayable": 1
+    },
+    "new item next to a falling one": {
+      "displayable": 1
+    },
+    "six items at the word budget": {
+      "displayable": 1
+    }
+  },
+  "targets": {
+    "displayableRate": 0.8,
+    "ungroundedDisplayed": 0
+  },
+  "passed": true
+}
+
+   Both runs: 16 of 20 displayable (80%, target >= 80%), 0 ungrounded displayed, 0 provider failures.
+   The 4 misses per run are grounding rejections (UNSUPPORTED_CLAIM, MESSAGE_TOO_LONG); the owner
+   sees Standard advice for those items. Rejections vary between runs.
+
+4. Live check (FR-201 text and photo extraction, FR-501 guidance wording), synthetic data only
+   python scripts/live_ai_check.py
+{
+  "textExtraction": {
+    "status": "NEEDS_VERIFICATION",
+    "payload": {
+      "version": 1,
+      "message": null,
+      "lines": [
+        {
+          "lineId": 1,
+          "bands": {
+            "itemName": "HIGH",
+            "quantity": "HIGH",
+            "unitPrice": "HIGH"
+          },
+          "itemName": "Bread",
+          "quantity": "3",
+          "unitPrice": "1.5"
+        },
+        {
+          "lineId": 2,
+          "bands": {
+            "itemName": "HIGH",
+            "quantity": "HIGH",
+            "unitPrice": "HIGH"
+          },
+          "itemName": "Milk",
+          "quantity": "2",
+          "unitPrice": "1.2"
+        },
+        {
+          "lineId": 3,
+          "bands": {
+            "itemName": "HIGH",
+            "quantity": "HIGH",
+            "unitPrice": "HIGH"
+          },
+          "itemName": "Rice (lb)",
+          "quantity": "2.5",
+          "unitPrice": "0.8"
+        }
+      ]
+    }
+  },
+  "photoExtraction": {
+    "status": "NEEDS_VERIFICATION",
+    "payload": {
+      "version": 1,
+      "message": null,
+      "lines": [
+        {
+          "lineId": 1,
+          "bands": {
+            "itemName": "HIGH",
+            "quantity": "HIGH",
+            "unitPrice": "HIGH"
+          },
+          "itemName": "Bread",
+          "quantity": "3",
+          "unitPrice": "1.5"
+        },
+        {
+          "lineId": 2,
+          "bands": {
+            "itemName": "HIGH",
+            "quantity": "HIGH",
+            "unitPrice": "HIGH"
+          },
+          "itemName": "Milk",
+          "quantity": "2",
+          "unitPrice": "1.2"
+        },
+        {
+          "lineId": 3,
+          "bands": {
+            "itemName": "HIGH",
+            "quantity": "HIGH",
+            "unitPrice": "HIGH"
+          },
+          "itemName": "Eggs",
+          "quantity": "12",
+          "unitPrice": "0.25"
+        }
+      ]
+    }
+  },
+  "guidance": {
+    "asOf": "2026-12-05",
+    "status": "READY",
+    "items": [
+      {
+        "itemName": "Bread",
+        "suggestedQty": "28",
+        "currentAverage": "4",
+        "previousAverage": "2",
+        "trend": "UP",
+        "message": "Bread: you sold about 4.0 per logged day over your last 7 logged days, climbing compared with earlier days. Consider having 28 on hand for your next 7 selling days."
+      },
+      {
+        "itemName": "Milk",
+        "suggestedQty": "18",
+        "currentAverage": "2.5",
+        "previousAverage": "2.5",
+        "trend": "STABLE",
+        "message": "Milk: you sold about 2.5 per logged day over your last 7 logged days, stable compared with earlier days. Consider having 18 on hand for your next 7 selling days."
+      }
+    ],
+    "source": "AI_WORDED",
+    "sourceLabel": null,
+    "groundingPassed": true,
+    "failedRule": null,
+    "failureReason": null,
+    "providerCalled": true,
+    "omittedItems": 0,
+    "provider": "claude",
+    "stockNotice": "These numbers come only from the sales you logged. Check what you already have in stock before you buy."
+  }
+}
+LIVE CHECK: PASS

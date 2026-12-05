@@ -124,11 +124,11 @@ The SRS asks for 30 photos (20 readable, 10 deliberately unreadable) and 20 text
 |---|---|---|---|---|---|
 | Mock provider, synthetic set | 2026-12-03 | photos 6/80 (expected: the mock cannot read photos); text 159/161 = 98.8% | 0/10 (expected: the mock returns sample rows for every photo) | **10/10** | **53/53** |
 | No provider, synthetic set | 2026-12-03 (test) | 0 fields prefilled | 30/30 photos `AI_UNAVAILABLE`, no rows | 10/10 | 53/53 |
-| **Claude Sonnet 5.5, synthetic set** | **Not run** | — | — | — | — |
+| **Claude Sonnet 5.5, synthetic set** | **2026-12-05** | **293/293 = 100%** (text 157/157) | **10/10** | **10/10** | **53/53** |
 
 What these runs prove: the harness, the privacy steps and the failure path work end to end; masking is correct on the whole message set. The mock rows show the harness does not flatter a model that cannot read: it fails NFR-751 and NFR-752 as it should. They say **nothing** about Claude's reading quality.
 
-**Real-provider status (NFR-751, NFR-752, FR-201):** blocked. No authorized `AI_API_KEY` was available to the team member running the evaluation. Everything else is ready; one command produces the numbers (about 50 billed calls, roughly US$1):
+**Real-provider result (NFR-751, NFR-752, FR-201), 2026-12-05:** both targets met. Every one of the 293 fields Claude prefilled without a warning was correct, and all 10 unreadable photos were rejected with retake advice. All 20 readable photos ended as drafts needing some verification, and 307 of 324 expected values were prefilled correctly at any band; the rest were left for the owner to check or type. The slowest photo took 11.3 s. `scripts/live_ai_check.py` also passed (text, photo and guidance). To repeat the run:
 
 ```sh
 cd backend
@@ -138,7 +138,7 @@ python -m benchmarks.extraction_benchmark /tmp/bench --provider claude
 python ../scripts/live_ai_check.py
 ```
 
-Raw output of the runs above: [verification/ai-evaluation-2026-12-03.txt](verification/ai-evaluation-2026-12-03.txt).
+Raw output: mock and no-provider runs in [verification/ai-evaluation-2026-12-03.txt](verification/ai-evaluation-2026-12-03.txt); Claude runs in [verification/ai-evaluation-2026-12-05.txt](verification/ai-evaluation-2026-12-05.txt).
 
 ### 6.4 Guidance wording (NFR-753, Diushen Cabrera)
 
@@ -147,13 +147,14 @@ Raw output of the runs above: [verification/ai-evaluation-2026-12-03.txt](verifi
 | Run | Displayable | Ungrounded displayed | Target |
 |---|---|---|---|
 | Mock provider, 2026-12-03 | 20/20 | 0 | ≥ 80% displayable, 0 ungrounded |
-| Claude Haiku 5.5 | **Not run (no key)** | — | same |
+| Claude Haiku 5.5, `tool_choice` auto, 2026-12-05 | 15/20 (75%): 5 provider-output failures | 0 | not met |
+| **Claude Haiku 5.5, forced `write_guidance`, 2026-12-05 (two runs)** | **16/20 (80%) each** | **0** | **met** |
 
-The "0 ungrounded displayed" half of NFR-753 does not depend on the provider: the grounding check runs on every sentence and is covered by `test_grounding.py`. The "≥ 80% displayable" half needs the real model: `python -m benchmarks.guidance_benchmark --provider claude`.
+The "0 ungrounded displayed" half of NFR-753 does not depend on the provider: the grounding check runs on every sentence and is covered by `test_grounding.py`. The first Claude run missed the 80% target: 3 replies had no `write_guidance` call and 2 ran out of tokens while thinking. Claude Haiku 5.5 accepts a forced tool choice (Sonnet 5.5 and Opus 5.5 do not), so the adapter now names the tool for Haiku models (`llm.py` `tool_choice_for`); a forced call also skips thinking. After that change both runs had 0 provider failures and 16 of 20 displayable. The 4 misses per run are grounding rejections (a claim the figures do not support for an item with no trend yet, or a list over the word budget), and those items show Standard advice. **The margin is thin**: 80% is exactly the target, so prompt tuning for those two cases is a follow-up.
 
 ## 7. Known limitations
 
-- **No real-provider numbers yet.** Reading accuracy and the guidance pass rate with Claude are unmeasured (section 6.3).
+- **Guidance pass rate at the minimum.** Claude's wording is displayable for 80% of the benchmark histories, exactly NFR-753's target (section 6.4).
 - **Synthetic benchmark.** The pages use one font with distortions, not many people's handwriting. Real pages have crossed-out lines, ditto marks, abbreviations and mixed languages. Results on this set are a reproducible check, not a guarantee for every shop.
 - **Index-based scoring.** The benchmark compares the n-th extracted line with the n-th expected line. A model that skips one line is scored wrong for the lines after it. This makes the metric stricter, not looser.
 - **Confidence is self-reported.** The bands rely on the model's own confidence. A confidently wrong HIGH value is prefilled without a warning; the owner can still edit it, and NFR-751 measures how often this happens.
@@ -181,17 +182,17 @@ The "0 ungrounded displayed" half of NFR-753 does not depend on the provider: th
 
 | ID | What | Status | Evidence |
 |---|---|---|---|
-| FR-201 | AI extraction from photo or text | Delivered; real model not yet evaluated | `ClaudeVisionModel`; mock in AC-03, AC-14 |
+| FR-201 | AI extraction from photo or text | Delivered; real Claude checked 2026-12-05 | `ClaudeVisionModel`; mock in AC-03, AC-14 |
 | FR-205, FR-210, FR-211 | Unreadable, rejected and failed captures fall back to manual entry | Delivered | AC-04, AC-16, AC-17, `test_resilience` |
 | FR-206 to FR-209 | Confidence bands and verification | Delivered | AC-14, AC-15 |
 | FR-212, FR-213 | Contact masking, metadata removal | Delivered | AC-19, `test_masking`, `test_privacy` |
 | FR-214 | Privacy notice before upload | Delivered | `SalesCapture.test` |
-| FR-501 to FR-505 | Guidance wording, grounding, Standard advice | Delivered; real model not yet evaluated | `test_grounding`, `test_llm_provider`, `ResultsDashboard.test` |
+| FR-501 to FR-505 | Guidance wording, grounding, Standard advice | Delivered; real Claude checked 2026-12-05 | `test_grounding`, `test_llm_provider`, `ResultsDashboard.test` |
 | NFR-713 | Minimum data to the provider | Verified | `test_grounding`, `test_llm_provider` |
 | NFR-714 | Invalid inputs rejected | Verified | `test_invalid_inputs` 30/30 |
 | NFR-716 | Provider terms: no training, ≤ 30 days | Partly: published terms recorded and assessed; account checklist done 2026-12-05; policy-flagged inputs can be kept up to 2 years | [privacy.md §3](privacy.md#3-provider-terms-nfr-716) |
 | NFR-717 | Masking accuracy | Verified | `test_masking` 50/50; benchmark messages 10/10 |
 | NFR-722, NFR-724 | Works with no provider; timeouts leave no orphans | Verified | `test_resilience` |
-| NFR-751 | ≥ 95% of HIGH fields correct | Blocked: harness and 50-item set ready, needs a key | section 6.3 |
-| NFR-752 | ≥ 9/10 unreadable photos give no rows | Blocked: same | section 6.3 |
-| NFR-753 | Guidance ≥ 80% displayable, 0 ungrounded | Partly: 0 ungrounded enforced and tested; rate needs a key | section 6.4 |
+| NFR-751 | ≥ 95% of HIGH fields correct | Met: 293/293 with Claude Sonnet 5.5 | section 6.3 |
+| NFR-752 | ≥ 9/10 unreadable photos give no rows | Met: 10/10 | section 6.3 |
+| NFR-753 | Guidance ≥ 80% displayable, 0 ungrounded | Met: 16/20 (80%), 0 ungrounded, with Claude Haiku 5.5 | section 6.4 |

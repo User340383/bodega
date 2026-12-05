@@ -6,7 +6,7 @@
 
 | Suite | Tests | Branch coverage (core modules; gate 70%) |
 |---|---|---|
-| Backend: unit, integration (real PostgreSQL 16), SRS acceptance criteria | 847 passed, 2 skipped | 96.0% |
+| Backend: unit, integration (real PostgreSQL 16), SRS acceptance criteria | 849 passed, 2 skipped | 96.0% |
 | Frontend: component and page tests (Vitest) | 165 passed | 92.2% |
 | End-to-end HTTP smoke test (full stack in Docker, with and without AI) | pass | — |
 | Post-deploy smoke test on the live app (12 checks, every deploy and hourly) | 12/12 | — |
@@ -37,7 +37,7 @@ NFR-703 failed at first (4.3–5.9 s). Faster analysis code and batched snapshot
 
 ## 4.4 AI evaluation
 
-See Section 5. The harness, privacy steps and failure paths pass, and 20 of 20 forced timeouts end in manual entry with no orphan data. The real-model precision and wording results (NFR-751–753) are [to be added after the production key run].
+See Section 5. The harness, privacy steps and failure paths pass, and 20 of 20 forced timeouts end in manual entry with no orphan data. With real Claude on 2026-12-05, all three AI targets were met: 293 of 293 HIGH fields correct (NFR-751), 10 of 10 unreadable photos rejected (NFR-752), and 16 of 20 guidance histories displayable with 0 ungrounded (NFR-753). The first guidance run reached only 75% because some replies skipped the tool or ran out of tokens; forcing the tool call on Haiku fixed that.
 
 ## 4.5 Acceptance testing
 
