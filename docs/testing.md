@@ -68,7 +68,7 @@ Everything needs Docker Desktop and runs from the repository root.
 
 | Suite | Result | Branch coverage (gate: 70% on core modules) |
 |---|---|---|
-| Backend (pytest, real PostgreSQL) | **847 passed**, 2 skipped, 0 failed | **96.0%** (509/530 branches); statements 98.3% |
+| Backend (pytest, real PostgreSQL) | **849 passed**, 2 skipped, 0 failed | **96.1%** (511/532 branches); statements 98.3% |
 | Frontend (Vitest) | **165 passed** in 12 files | **92.2%** (642/696 branches); statements 95.6% |
 | HTTP end-to-end smoke | pass | — |
 | Lint, types, Mermaid, secret scan | pass: Ruff, Pyright, ESLint, 11 diagrams, Gitleaks 0 leaks | — |
@@ -98,7 +98,7 @@ Everything needs Docker Desktop and runs from the repository root.
 
 **AI evaluation.**
 - **Harness:** the harness, privacy steps and failure paths pass with the mock provider. 10/10 contacts were masked and 53/53 sales lines left intact.
-- **Not yet run:** the run against the real Claude models, which needs the production key. See [ai-feature.md](ai-feature.md) §6.
+- **Real Claude, 2026-12-05:** 293/293 HIGH fields correct (NFR-751), 10/10 unreadable photos rejected (NFR-752), 16/20 guidance histories displayable with 0 ungrounded in two runs (NFR-753), and `live_ai_check.py` PASS. See [ai-feature.md](ai-feature.md) §6.
 
 ### Features added since Milestone 4 and their tests
 
@@ -149,9 +149,7 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 
 | Requirement | Reason | What closes it |
 |---|---|---|
-| FR-201, FR-501 | Verified with a stand-in AI only; the production key has not been added | Add `AI_API_KEY` on Render after the privacy checklist, then run the AI evaluation |
-| NFR-751, NFR-752, NFR-753 | Need the real model run on the benchmark set | Same AI evaluation run ([ai-feature.md](ai-feature.md) §6) |
-| NFR-716 | Published terms checked and meet the requirement; the key owner's account checklist is open | Tick the checklist in [privacy.md](privacy.md) §3 |
+| NFR-716 | Published terms and the key owner's account checked (2026-12-05); inputs flagged by the provider's safety systems can be kept up to 2 years | A zero-data-retention agreement with the provider |
 | NFR-703 | Passes locally with margin; not measured on the deployed system | Optional rerun against Render |
 | NFR-721 | Uptime is monitored hourly; no demo window has been measured with 5-minute checks yet | Run `availability_check.py` during each demo or grading window |
 | NFR-723 | Fields and content tested; 30-day log retention depends on the Render plan | Confirm Render's log retention for the plan, or ship logs elsewhere |
@@ -166,7 +164,7 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 | FR-102 | Delivered | test_acceptance AC-01/02, test_invalid_inputs |
 | FR-103 | Delivered | test_invalid_inputs (30 cases), AC-02 |
 | FR-104 | Delivered | AC-18, ManualEntry.test, HTTP smoke test |
-| FR-201 | Delivered; real AI not yet evaluated | AC-03, AC-14 (stubbed AI), test_vision_adapter |
+| FR-201 | Delivered | AC-03, AC-14 (stubbed AI), test_vision_adapter; real Claude live check 2026-12-05 |
 | FR-202 | Delivered | AC-03, AC-04, test_database, SalesReview.test |
 | FR-203 | Delivered | AC-03, SalesReview.test |
 | FR-204 | Delivered | AC-04, SalesReview.test |
@@ -192,7 +190,7 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 | FR-404 | Delivered | test_insights_api |
 | FR-405 | Delivered | test_analysis_math |
 | FR-406 | Delivered | test_analysis_math, ResultsDashboard.test |
-| FR-501 | Delivered; real AI not yet evaluated | test_llm_provider (fake client), test_grounding |
+| FR-501 | Delivered | test_llm_provider (fake client), test_grounding; real Claude live check 2026-12-05 |
 | FR-502 | Delivered | ResultsDashboard.test |
 | FR-503 | Delivered | test_resilience, test_insights_api |
 | FR-504 | Delivered | test_grounding |
@@ -209,7 +207,7 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 | NFR-713 | Delivered | test_grounding, test_llm_provider |
 | NFR-714 | Delivered | test_invalid_inputs: 30/30 |
 | NFR-715 | Delivered | test_final_contract |
-| NFR-716 | Partly delivered | privacy.md §3: published terms checked; account checklist open |
+| NFR-716 | Partly delivered | privacy.md §3: published terms and account checklist checked; policy-flag exception remains |
 | NFR-717 | Delivered | test_masking |
 | NFR-718 | Delivered | test_security, test_access_control |
 | NFR-721 | Partly delivered | scripts/availability_check.py (5-minute checks during a window); monitor.yml hourly between windows. No window measured yet |
@@ -221,7 +219,7 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 | NFR-732 | Delivered | browser_a11y.mjs |
 | NFR-733 | Not yet verified | needs 5 first-time participants |
 | NFR-734 | Delivered | test_readability |
-| NFR-751 | Not yet verified | needs the real AI run (ai-feature.md §6) |
-| NFR-752 | Not yet verified | needs the real AI run |
-| NFR-753 | Partly delivered | grounding enforced and tested; displayable rate needs the real AI |
+| NFR-751 | Delivered | Claude benchmark 2026-12-05: 293 of 293 HIGH fields correct (ai-feature.md §6) |
+| NFR-752 | Delivered | Claude benchmark 2026-12-05: 10 of 10 unreadable photos rejected |
+| NFR-753 | Delivered | Claude benchmark 2026-12-05: 16 of 20 displayable (80%) in two runs, 0 ungrounded |
 | NFR-761 | Partly delivered | browser_engines.mjs: Chromium, Firefox, WebKit, mobile emulation |

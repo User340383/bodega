@@ -19,15 +19,15 @@ Bodega uses Anthropic's Claude in two places, and in neither can the AI change t
 | Contacts in the 20-message benchmark masked before the model | all | 10/10, and 53/53 sales lines intact |
 | Invalid inputs rejected without an AI call (NFR-714) | 30/30 | 30/30 |
 | Guidance never displays ungrounded wording (NFR-753) | 0 | 0, enforced on every sentence and tested |
-| HIGH-band fields correct with Claude (NFR-751) | ≥ 95% | **Not measured** |
-| Unreadable photos give no rows with Claude (NFR-752) | ≥ 9 of 10 | **Not measured** |
-| Guidance displayable with Claude (NFR-753) | ≥ 80% | **Not measured** |
+| HIGH-band fields correct with Claude (NFR-751) | ≥ 95% | 293/293 (100%) |
+| Unreadable photos give no rows with Claude (NFR-752) | ≥ 9 of 10 | 10/10 |
+| Guidance displayable with Claude (NFR-753) | ≥ 80% | 16/20 (80%) in two runs |
 
-The reading-quality targets could not be measured because the team had no authorized Anthropic API key when the evaluation was run. The team prepared everything else. A deterministic, SRS-sized benchmark set (20 readable and 10 unreadable synthetic photos, 20 messages) and the scoring harness are in the repository and tested. A mock run shows that the harness fails a model that cannot read, as it should. With a key, one command produces the Claude numbers for about US$1. In production, `AI_PROVIDER` is set to `claude`, and the AI turns on as soon as the key is added as a Render secret (deployment guide §13).
+Claude was measured on 2026-12-05 with the production models, on a deterministic, SRS-sized synthetic benchmark set (20 readable and 10 unreadable photos, 20 messages, 20 sales histories), for about US$1. Reading was strong: no value prefilled without a warning was wrong, and every unreadable photo was rejected with retake advice. Guidance was the weak point. The first run reached 75%, because some replies skipped the wording tool or ran out of tokens while thinking. Claude Haiku 5.5 accepts a forced tool call, so the adapter now requires it; after that, two runs each reached 80%, exactly the target. The remaining misses are sentences our grounding check rejected, which the owner sees as Standard advice. A mock run also shows that the harness fails a model that cannot read, as it should. In production, `AI_PROVIDER` is `claude`, and the AI is on whenever the `AI_API_KEY` secret is set on Render (deployment guide §13).
 
 ## 5.3 Limitations
 
-- Claude's reading accuracy and wording pass rate are unmeasured on this project.
+- The guidance pass rate is exactly the 80% minimum; about 1 in 5 histories still gets Standard advice for at least one item.
 - The benchmark pages are synthetic: one font with distortions, not real handwriting from many writers.
 - Confidence scores are the model's own. A confidently wrong value is prefilled without a warning, although the owner can still edit it.
 - Masking is pattern-based. A few number formats are deliberately left alone to keep sales lines intact, and names written in a photo are visible to the provider.

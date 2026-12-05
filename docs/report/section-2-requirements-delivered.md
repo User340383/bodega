@@ -3,11 +3,11 @@
 *Draft for the final report, Section 2. Generated from [docs/requirements.md](../requirements.md), which has the full wording and the changes since Milestone 2; evidence in [docs/TRACEABILITY.md](../TRACEABILITY.md).*
 
 **Totals:**
-- **Functional (37):** 35 delivered, 2 delivered and verified with a stand-in AI, 0 dropped.
-- **Non-functional (26):** 17 delivered, 6 partly delivered, 3 not yet measured, 0 dropped.
+- **Functional (37):** 37 delivered, 0 dropped.
+- **Non-functional (26):** 20 delivered, 5 partly delivered, 1 not yet measured, 0 dropped.
 - **Withdrawn in Milestone 2 v2.0:** NFR-741 and NFR-742, implementation choices rather than qualities.
 
-"Delivered (stand-in AI)" means the requirement is implemented and passes its acceptance tests with the AI stubbed, as the SRS allows. Its real-model quality is NFR-751 to NFR-753.
+FR-201 and FR-501 pass their acceptance tests with the AI stubbed, as the SRS allows, and were also checked with real Claude on 2026-12-05. Their real-model quality is NFR-751 to NFR-753.
 
 | ID | Name | Status | Verified by | Reason if not delivered |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@
 | FR-102 | Accept sales text | Delivered | test_acceptance AC-01/02, test_invalid_inputs | — |
 | FR-103 | Reject invalid submissions | Delivered | test_invalid_inputs (30 cases), AC-02 | — |
 | FR-104 | Manual entry without AI | Delivered | AC-18, ManualEntry.test, HTTP smoke test | — |
-| FR-201 | AI extraction to draft rows | Delivered (stand-in AI) | AC-03, AC-14 (stubbed AI), test_vision_adapter | Real model not yet evaluated: the production AI key has not been added. |
+| FR-201 | AI extraction to draft rows | Delivered | AC-03, AC-14 (stubbed AI), test_vision_adapter, live Claude check 2026-12-05 | |
 | FR-202 | Show and validate draft rows | Delivered | AC-03, AC-04, test_database, SalesReview.test | — |
 | FR-203 | Correct a draft | Delivered | AC-03, SalesReview.test | — |
 | FR-204 | Block invalid confirmation | Delivered | AC-04, SalesReview.test | — |
@@ -41,7 +41,7 @@
 | FR-404 | Analysis from confirmed history only | Delivered | test_insights_api | — |
 | FR-405 | Trend per item | Delivered | test_analysis_math | — |
 | FR-406 | Suggested stock | Delivered | test_analysis_math, ResultsDashboard.test | — |
-| FR-501 | AI restocking wording | Delivered (stand-in AI) | test_llm_provider (fake client), test_grounding | Real model not yet evaluated: the production AI key has not been added. |
+| FR-501 | AI restocking wording | Delivered | test_llm_provider (fake client), test_grounding, live Claude check 2026-12-05 | |
 | FR-502 | Guidance with stock-check notice | Delivered | ResultsDashboard.test | — |
 | FR-503 | Guidance fallback | Delivered | test_resilience, test_insights_api | — |
 | FR-504 | Grounding check | Delivered | test_grounding | — |
@@ -58,7 +58,7 @@
 | NFR-713 | Minimal data in guidance requests | Delivered | test_grounding, test_llm_provider | — |
 | NFR-714 | Server-side input validation | Delivered | test_invalid_inputs: 30/30 | — |
 | NFR-715 | Raw input retention limit | Delivered | test_final_contract | — |
-| NFR-716 | AI provider data terms | Partly delivered | privacy.md §3: published terms checked; account checklist open | Published terms meet it; the key owner's account checklist is open. |
+| NFR-716 | AI provider data terms | Partly delivered | privacy.md §3: published terms and account checklist checked | Terms and account meet it, except that inputs flagged by the provider's safety systems can be kept up to 2 years. |
 | NFR-717 | Masking accuracy | Delivered | test_masking | — |
 | NFR-718 | Access code and lockout | Delivered | test_security, test_access_control | — |
 | NFR-721 | Availability during demo windows | Partly delivered | scripts/availability_check.py (5-minute checks during a window); monitor.yml hourly between windows. No window measured yet | Monitored hourly; no demo window measured with 5-minute checks yet. |
@@ -70,7 +70,7 @@
 | NFR-732 | Responsive and accessible layout | Delivered | browser_a11y.mjs | — |
 | NFR-733 | Usability with first-time users | Partly delivered (not yet measured) | needs 5 first-time participants | Needs 5 first-time participants. |
 | NFR-734 | Guidance length and readability | Delivered | test_readability | — |
-| NFR-751 | Extraction precision | Partly delivered (not yet measured) | needs the real AI run (ai-feature.md §6) | Needs the real AI run. |
-| NFR-752 | Unreadable image detection | Partly delivered (not yet measured) | needs the real AI run | Needs the real AI run. |
-| NFR-753 | Guidance grounding and usefulness | Partly delivered | grounding enforced and tested; displayable rate needs the real AI | Displayable rate needs the real AI run. |
+| NFR-751 | Extraction precision | Delivered | Claude benchmark 2026-12-05: 293 of 293 HIGH fields correct (ai-feature.md §6) | |
+| NFR-752 | Unreadable image detection | Delivered | Claude benchmark: 10 of 10 unreadable photos rejected | |
+| NFR-753 | Guidance grounding and usefulness | Delivered | Claude benchmark: 16 of 20 displayable (80%) in two runs, 0 ungrounded | |
 | NFR-761 | Browser and device support | Partly delivered | browser_engines.mjs: Chromium, Firefox, WebKit, mobile emulation | Physical phones and branded browsers not tested. |

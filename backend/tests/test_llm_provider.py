@@ -42,7 +42,7 @@ def tool_use(items):
     return SimpleNamespace(type='tool_use', name='write_guidance', input={'items': items})
 
 
-def test_request_uses_strict_tool_auto_choice_and_only_calculated_evidence():
+def test_request_forces_the_strict_tool_on_haiku_and_sends_only_calculated_evidence():
     client, messages = fake_client([tool_use([{
         'itemName': 'Bread', 'suggestedQty': '28',
         'message': 'Bread: you sold about 4.0 per logged day over your last 7 logged days. '
@@ -52,10 +52,20 @@ def test_request_uses_strict_tool_auto_choice_and_only_calculated_evidence():
     call = messages.calls[0]
     assert call['model'] == 'claude-haiku-5-5'
     assert call['tools'] == [WRITE_GUIDANCE_TOOL] and WRITE_GUIDANCE_TOOL['strict'] is True
-    assert call['tool_choice'] == {'type': 'auto'}
+    assert call['tool_choice'] == {'type': 'tool', 'name': 'write_guidance'}  # Haiku accepts it.
     assert not {'temperature', 'top_p', 'top_k'} & set(call)  # Rejected by current models.
     sent = json.dumps(call['messages'])
     assert 'Bread' in sent and '9.99' not in sent and AS_OF.isoformat() not in sent  # NFR-713.
+
+
+@pytest.mark.parametrize('model', ['claude-sonnet-5-5', 'claude-opus-5-5'])
+def test_models_that_reject_forced_tool_choice_get_auto(model):
+    client, messages = fake_client([tool_use([{
+        'itemName': 'Bread', 'suggestedQty': '28',
+        'message': 'Bread: you sold about 4.0 per logged day over your last 7 logged days. '
+                   'Consider having 28 on hand for your next 7 selling days.'}])])
+    GuidanceEngine(ClaudeLLMService('key', model, client=client)).generate(analysis())
+    assert messages.calls[0]['tool_choice'] == {'type': 'auto'}
 
 
 @pytest.mark.parametrize('content,stop_reason', [

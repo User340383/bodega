@@ -183,12 +183,26 @@ def validate_tool_input(payload) -> str:
         raise ProviderInvalidOutput("write_guidance input does not match its schema") from exc
 
 
+def tool_choice_for(model_name: str) -> dict:
+    """Force write_guidance on Haiku models, which accept it; "auto" elsewhere.
+
+    With "auto", the 2026-12-05 benchmark showed Claude Haiku 5.5 sometimes answering without the
+    tool or running out of tokens while thinking (15 of 20 displayable, below NFR-753's 80%).
+    """
+    if model_name.startswith("claude-haiku-"):
+        return {"type": "tool", "name": WRITE_GUIDANCE_TOOL["name"]}
+    return {"type": "auto"}
+
+
 class ClaudeLLMService:
     """LLMService realization for Anthropic Claude (M3 5.2, 9.3), used when AI_PROVIDER=claude.
 
     One attempt, never retried (M3 SD-03): the SDK client has max_retries=0 and a 15-second
     timeout, and GuidanceEngine adds its own 15-second deadline. The tool is strict and the
-    prompt asks for it, with tool_choice "auto" (current models reject forced tool choice).
+    prompt asks for it. Claude Haiku 5.5 (the default) accepts a forced tool_choice, so the
+    request names write_guidance: the reply is then always that one call, with no thinking
+    before it to use up MAX_TOKENS. Sonnet 5.5 and Opus 5.5 reject a forced choice with a 400,
+    so any other AI_GUIDANCE_MODEL keeps tool_choice "auto"; see tool_choice_for.
     Anything other than a complete write_guidance call raises, which the engine turns into
     template ("Standard advice") wording; the reply is still grounding-checked if it parses.
     Only item names and calculated numbers are sent (NFR-713); never prices, dates or rows.
@@ -209,7 +223,7 @@ class ClaudeLLMService:
             system=request.instructions + "\nCall write_guidance once with every item.",
             messages=[{"role": "user", "content": request.prompt()}],
             tools=[WRITE_GUIDANCE_TOOL],
-            tool_choice={"type": "auto"},
+            tool_choice=tool_choice_for(self.model_name),
             output_config={"effort": "low"},  # Short rewording of fixed figures.
             timeout=PROVIDER_TIMEOUT_SECONDS,
         )

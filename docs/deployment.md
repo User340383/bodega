@@ -226,7 +226,7 @@ docker compose -f compose.prodcheck.yml down
 1. **Privacy check first (NFR-716).** The owner of the Anthropic account that issues the key ticks the account checklist in [privacy.md §3](privacy.md#3-provider-terms-nfr-716): Commercial Terms, no training opt-in or Development Partner Program, no custom retention. Without that, do not add the key.
 2. **Create a key** in the Anthropic Console for that account. Optionally set a monthly spend limit for the workspace. Normal use costs cents a day.
 3. **Add the secret.** Render → `bodega-api` → **Environment** → add `AI_API_KEY`. Check that `AI_PROVIDER` is `claude`, `AI_EXTRACTION_MODEL` is `claude-sonnet-5-5` and `AI_GUIDANCE_MODEL` is `claude-haiku-5-5`. Save; Render restarts the service with the same image.
-4. **Check it.** Sign in to the live app, choose **Text** and paste `Bread 3 1.50`. The draft should show Bread, 3 and 1.50 without the "Demo mode" notice. On **Results**, advice from the AI shows no **Standard advice** label.
+4. **Check it.** Sign in to the live app, choose **Text** and paste `Bread 3 1.50`. The draft should show Bread, 3 and 1.50 without the "Demo mode" notice. On **Analysis**, advice from the AI shows no **Standard advice** label.
 5. **Record the evaluation** (see [ai-feature.md §6](ai-feature.md#6-evaluation)) with the same key set as `AI_API_KEY` in a local shell:
    ```sh
    python scripts/live_ai_check.py                  # from the repository root

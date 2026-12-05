@@ -4,7 +4,7 @@
 
 | # | Work | Why | Area |
 |---|---|---|---|
-| 1 | **Measure Claude on the benchmarks** (NFR-751, NFR-752, NFR-753) and enable AI in production once the key's account owner completes the NFR-716 checklist | The harness and set are ready. Reading quality and wording pass rate are the only unmeasured AI requirements. | AI (José, Diushen) |
+| 1 | **Raise the guidance pass rate above the 80% minimum** (NFR-753): tune the wording prompt for items with no trend yet and for long item lists | Claude's wording met the target exactly (16 of 20); every miss was a grounding rejection in those two cases | AI, guidance (Diushen, José) |
 | 2 | **Real-handwriting benchmark**: 30+ consented pages from several writers, in Spanish and English, from real shops | The synthetic set uses one font and cannot show bias across writers and languages | AI |
 | 3 | **Meet NFR-703 in production**: cache each day's analysis until the next confirmation, or move `bodega-api` to a plan with more CPU | The analysis p95 passes locally (k6 p95 1.07 s) but the free instance has 0.1 CPU | Analysis, DevOps (Diushen, Luis) |
 | 4 | **Usability study with 5 first-time users** (NFR-733) and a 5-minute uptime monitor over demo windows (NFR-721) | The last two blocked NFRs need people and a live window, not code | QA, DevOps |
