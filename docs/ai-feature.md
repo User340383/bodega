@@ -189,7 +189,7 @@ The "0 ungrounded displayed" half of NFR-753 does not depend on the provider: th
 | FR-501 to FR-505 | Guidance wording, grounding, Standard advice | Delivered; real model not yet evaluated | `test_grounding`, `test_llm_provider`, `ResultsDashboard.test` |
 | NFR-713 | Minimum data to the provider | Verified | `test_grounding`, `test_llm_provider` |
 | NFR-714 | Invalid inputs rejected | Verified | `test_invalid_inputs` 30/30 |
-| NFR-716 | Provider terms: no training, ≤ 30 days | Partly: published terms recorded and assessed; account checklist open | [privacy.md §3](privacy.md#3-provider-terms-nfr-716) |
+| NFR-716 | Provider terms: no training, ≤ 30 days | Partly: published terms recorded and assessed; account checklist done 2026-12-05; policy-flagged inputs can be kept up to 2 years | [privacy.md §3](privacy.md#3-provider-terms-nfr-716) |
 | NFR-717 | Masking accuracy | Verified | `test_masking` 50/50; benchmark messages 10/10 |
 | NFR-722, NFR-724 | Works with no provider; timeouts leave no orphans | Verified | `test_resilience` |
 | NFR-751 | ≥ 95% of HIGH fields correct | Blocked: harness and 50-item set ready, needs a key | section 6.3 |

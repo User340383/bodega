@@ -58,7 +58,7 @@
 | NFR-713 | Minimal data in guidance requests | Delivered | test_grounding, test_llm_provider | — |
 | NFR-714 | Server-side input validation | Delivered | test_invalid_inputs: 30/30 | — |
 | NFR-715 | Raw input retention limit | Delivered | test_final_contract | — |
-| NFR-716 | AI provider data terms | Partly delivered | privacy.md §3: published terms checked; account checklist open | Published terms meet it; the key owner's account checklist is open. |
+| NFR-716 | AI provider data terms | Partly delivered | privacy.md §3: published terms and account checklist checked | Terms and account meet it, except that inputs flagged by the provider's safety systems can be kept up to 2 years. |
 | NFR-717 | Masking accuracy | Delivered | test_masking | — |
 | NFR-718 | Access code and lockout | Delivered | test_security, test_access_control | — |
 | NFR-721 | Availability during demo windows | Partly delivered | scripts/availability_check.py (5-minute checks during a window); monitor.yml hourly between windows. No window measured yet | Monitored hourly; no demo window measured with 5-minute checks yet. |

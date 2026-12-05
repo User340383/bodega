@@ -63,14 +63,19 @@ as future work.
 **Account checklist (the owner of the account that issues `AI_API_KEY`).** The published terms
 are defaults; an account can differ. Before the key is added to Render (deployment guide §13):
 
-- [ ] The account is an Anthropic API (Console) organization on the Commercial Terms, not a consumer plan.
-- [ ] The organization has not opted in to training (for example the Development Partner Program).
-- [ ] No custom retention is configured, and no Files API or other longer-retention feature is used with this key.
-- [ ] Name of the person who checked, and the date:
+- [x] The account is an Anthropic API (Console) organization on the Commercial Terms, not a consumer plan.
+- [x] The organization has not opted in to training (for example the Development Partner Program).
+- [x] No custom retention is configured, and no Files API or other longer-retention feature is used with this key.
+- [x] Name of the person who checked, and the date: Luis Heyaime, 2026-12-05.
 
-**Status:** published terms recorded and assessed; the account checklist is still open because
-the key's account belongs to another team member. Until it is ticked, `AI_API_KEY` stays unset in
-production, which keeps all AI calls off (D-38).
+What was seen in the Console (organization settings): the key is issued by a Console organization
+(API keys page); **Data controls** shows "Allow user feedback" off and no training or Development
+Partner Program option; the organization's data retention is the default, "enabled, 30 days", with no
+custom arrangement. Bodega's backend makes no Files API calls.
+
+**Status:** published terms recorded and assessed, and the account checklist completed by the key's
+account owner on 2026-12-05. `AI_API_KEY` may now be set in production (D-38). The Usage Policy
+exception above is the one remaining gap; it is why NFR-716 stays Partly delivered.
 
 ## 4. Known limits
 

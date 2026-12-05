@@ -151,7 +151,7 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 |---|---|---|
 | FR-201, FR-501 | Verified with a stand-in AI only; the production key has not been added | Add `AI_API_KEY` on Render after the privacy checklist, then run the AI evaluation |
 | NFR-751, NFR-752, NFR-753 | Need the real model run on the benchmark set | Same AI evaluation run ([ai-feature.md](ai-feature.md) §6) |
-| NFR-716 | Published terms checked and meet the requirement; the key owner's account checklist is open | Tick the checklist in [privacy.md](privacy.md) §3 |
+| NFR-716 | Published terms and the key owner's account checked (2026-12-05); inputs flagged by the provider's safety systems can be kept up to 2 years | A zero-data-retention agreement with the provider |
 | NFR-703 | Passes locally with margin; not measured on the deployed system | Optional rerun against Render |
 | NFR-721 | Uptime is monitored hourly; no demo window has been measured with 5-minute checks yet | Run `availability_check.py` during each demo or grading window |
 | NFR-723 | Fields and content tested; 30-day log retention depends on the Render plan | Confirm Render's log retention for the plan, or ship logs elsewhere |
@@ -209,7 +209,7 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 | NFR-713 | Delivered | test_grounding, test_llm_provider |
 | NFR-714 | Delivered | test_invalid_inputs: 30/30 |
 | NFR-715 | Delivered | test_final_contract |
-| NFR-716 | Partly delivered | privacy.md §3: published terms checked; account checklist open |
+| NFR-716 | Partly delivered | privacy.md §3: published terms and account checklist checked; policy-flag exception remains |
 | NFR-717 | Delivered | test_masking |
 | NFR-718 | Delivered | test_security, test_access_control |
 | NFR-721 | Partly delivered | scripts/availability_check.py (5-minute checks during a window); monitor.yml hourly between windows. No window measured yet |

@@ -102,8 +102,8 @@ the HTTP Smoke Test CI job with MinIO; `scripts/live_ai_check.py` and
   "PostgreSQL schema (Owners, Submissions, Sales, Baselines)" differently from M3 7.1, say so.
 - Whether to keep each optional addition listed above.
 - `/capture`, `/history` and `/analysis` have no `h1` (their headings start at `h2`). axe reports this only as a best practice, not a WCAG 2.1 AA failure, so the check passes; adding one is a small UI change for the page owners (José, Gabriel, Diushen) to accept or decline.
-- Before adding `AI_API_KEY` in Render, the key's account owner confirms the account checklist in `docs/privacy.md` §3
-  (D-38, NFR-716). The published terms are already recorded there.
+- ~~Before adding `AI_API_KEY` in Render, the key's account owner confirms the account checklist in `docs/privacy.md` §3
+  (D-38, NFR-716).~~ Done 2026-12-05 by Luis Heyaime, the key's account owner.
 - Add "Lint and Secret Scan" and "HTTP Smoke Test" to the required status checks of the `main`
   ruleset (a repository setting; Luis). Today it requires Backend Tests, Frontend Tests, Lint and
   Build, and Production Images, plus one approving review.

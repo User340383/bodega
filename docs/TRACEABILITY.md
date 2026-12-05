@@ -158,7 +158,7 @@ All timings follow the SRS 5 rule: at least 50 trials, the 95th percentile, and 
 | NFR-713 | V | `test_grounding`, `test_llm_provider` (payload inspected) |
 | NFR-714 | V | `test_invalid_inputs`: 30 of 30 rejected server-side |
 | NFR-715 | V | Purge tested; 30 days per M3 (the SRS text says 24 h) |
-| NFR-716 | P | Anthropic's published API terms recorded and assessed on 2026-12-03 (`privacy.md` §3): no training by default, deletion within 30 days, except inputs flagged for Usage Policy enforcement (up to 2 years). **The key's account owner still ticks the account checklist**; production sends nothing until `AI_API_KEY` is set (D-38). |
+| NFR-716 | P | Anthropic's published API terms recorded and assessed on 2026-12-03 (`privacy.md` §3): no training by default, deletion within 30 days, except inputs flagged for Usage Policy enforcement (up to 2 years). Account checklist completed by the key's owner on 2026-12-05 (Console organization, no training opt-in or feedback sharing, default 30-day retention). Stays P only for the policy-flag exception, which a zero-data-retention agreement would close. |
 | NFR-717 | V | `test_masking`: 50-case set plus AC-19 and punctuation cases; numbers under 7 digits unchanged |
 | NFR-718 | V | `test_security`, including the spoofed X-Forwarded-For regression |
 | NFR-721 | **P** | Deployed on Render since 2026-12-03; `monitor.yml` runs the live smoke test hourly. `scripts/availability_check.py` measures a window with the SRS 5-minute checks. **No demonstration or grading window measured yet.** |
