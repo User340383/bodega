@@ -68,7 +68,7 @@ Everything needs Docker Desktop and runs from the repository root.
 
 | Suite | Result | Branch coverage (gate: 70% on core modules) |
 |---|---|---|
-| Backend (pytest, real PostgreSQL) | **849 passed**, 2 skipped, 0 failed | **96.0%** (509/530 branches); statements 98.3% |
+| Backend (pytest, real PostgreSQL) | **849 passed**, 2 skipped, 0 failed | **96.1%** (511/532 branches); statements 98.3% |
 | Frontend (Vitest) | **165 passed** in 12 files | **92.2%** (642/696 branches); statements 95.6% |
 | HTTP end-to-end smoke | pass | — |
 | Lint, types, Mermaid, secret scan | pass: Ruff, Pyright, ESLint, 11 diagrams, Gitleaks 0 leaks | — |

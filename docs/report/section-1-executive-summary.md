@@ -14,7 +14,7 @@
 - **Live and delivered:**
   - live on Render at <https://bodega-web-7r8o.onrender.com>, deployed automatically from `main`;
   - every one of the 37 functional requirements is implemented and tested;
-  - 849 backend and 165 frontend tests, with 96.0% and 92.2% branch coverage;
+  - 849 backend and 165 frontend tests, with 96.1% and 92.2% branch coverage;
   - Claude evaluated on the benchmark set (2026-12-05): every value it prefilled without a warning was correct (293 of 293), it rejected 10 of 10 unreadable photos, and its advice wording was displayable for 80% of histories, all meeting the targets.
 - **Safety in the pipeline:** every deployment runs the exact Docker images CI tested, is smoke-tested live, and rolls back automatically if it fails.
 - **Open items:**

@@ -6,7 +6,7 @@
 
 | Suite | Tests | Branch coverage (core modules; gate 70%) |
 |---|---|---|
-| Backend: unit, integration (real PostgreSQL 16), SRS acceptance criteria | 849 passed, 2 skipped | 96.0% |
+| Backend: unit, integration (real PostgreSQL 16), SRS acceptance criteria | 849 passed, 2 skipped | 96.1% |
 | Frontend: component and page tests (Vitest) | 165 passed | 92.2% |
 | End-to-end HTTP smoke test (full stack in Docker, with and without AI) | pass | — |
 | Post-deploy smoke test on the live app (12 checks, every deploy and hourly) | 12/12 | — |
