@@ -44,7 +44,9 @@ Render provides managed TLS certificates and redirects HTTP to HTTPS. Both servi
 
 ## 3.4 Successful deployment
 
-*Insert screenshot: GitHub → Actions → the latest "Bodega CI" run on `main` with **Deploy to Render** green and its summary "Deployed <sha>", or the `production` environment page showing the deployment.*
+![Bodega CI run #46 on main: all five checks and Deploy to Render passed](deploy-success.png)
+
+*Figure 3.1. GitHub Actions run #46 of "Bodega CI", triggered by the merge of pull request #20 into `main` (commit `b0bc37d`). The five required checks passed, then **Deploy to Render** deployed those images to <https://bodega-web-7r8o.onrender.com> in 46 seconds and its live smoke test passed. Total run time 4 min 9 s.*
 
 ## 3.5 Notes
 
