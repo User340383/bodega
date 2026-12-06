@@ -1,7 +1,5 @@
 # 8. Future work
 
-*Draft for the final report (M6_<TeamName>_Final_Report.pdf), Section 8. Compiled by José Javier Otazu from the team's implementation reports, the traceability matrix and the deployment guide. In priority order: first what closes open requirements, then what improves the product.*
-
 | # | Work | Why | Area |
 |---|---|---|---|
 | 1 | **Raise the guidance pass rate above the 80% minimum** (NFR-753): tune the wording prompt for items with no trend yet and for long item lists | Claude's wording met the target exactly (16 of 20); every miss was a grounding rejection in those two cases | AI, guidance (Diushen, José) |

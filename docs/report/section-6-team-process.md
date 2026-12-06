@@ -1,7 +1,5 @@
 # 6. Team process across the semester
 
-*Draft for the final report, Section 6. Pull request and review data are from GitHub (PRs #1–#20). Milestone 3 contributions are from that document's section 13 (Team contributions). Each member should check their own row before the report is exported.*
-
 ## 6.1 How we planned, divided and reviewed work
 
 - **Planning.** Each milestone was split by area, following the Milestone 3 assignment:

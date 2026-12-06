@@ -1,7 +1,5 @@
 # 2. Requirements delivered
 
-*Draft for the final report, Section 2. Generated from [docs/requirements.md](../requirements.md), which has the full wording and the changes since Milestone 2; evidence in [docs/TRACEABILITY.md](../TRACEABILITY.md).*
-
 **Totals:**
 - **Functional (37):** 37 delivered, 0 dropped.
 - **Non-functional (26):** 20 delivered, 6 partly delivered, 0 dropped.

@@ -1,7 +1,5 @@
 # 4. Testing and quality
 
-*Draft for the final report, Section 4. Full details, commands and the traceability matrix are in [docs/testing.md](../testing.md).*
-
 ## 4.1 Test suite and coverage
 
 | Suite | Tests | Branch coverage (core modules; gate 70%) |

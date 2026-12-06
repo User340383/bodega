@@ -1,7 +1,5 @@
 # 1. Executive summary
 
-*Draft for the final report, Section 1 (half a page).*
-
 **What it does.** Bodega helps the owner of a small, cash-based shop turn a handwritten sales page or a pasted message into clean sales records, and then into restocking guidance.
 - **Capture:** the owner photographs the page or pastes the text. Claude reads it into a draft table, and the owner checks the highlighted values and confirms.
 - **Analysis:** from confirmed sales, Bodega calculates each item's average sold per logged day, its trend (UP, DOWN or STABLE) and a suggested stock for the next 7 selling days.
@@ -10,7 +8,7 @@
 
 **For whom.** Owners of informal neighborhood shops ("bodegas") who keep sales on paper or in chat messages, use a phone, and need low-effort guidance rather than an accounting system.
 
-**Current state (2026-12-06).**
+**Current state (2026-12-05).**
 - **Live and delivered:**
   - live on Render at <https://bodega-web-7r8o.onrender.com>, deployed automatically from `main`;
   - every one of the 37 functional requirements is implemented and tested;

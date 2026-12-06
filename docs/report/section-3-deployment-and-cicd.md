@@ -1,7 +1,5 @@
 # 3. Deployment and CI/CD
 
-*Draft for the final report (M6_<TeamName>_Final_Report.pdf), Section 3. Author: Luis Heyaime. Full details are in [docs/deployment.md](../deployment.md).*
-
 ## 3.1 Cloud platform and services
 
 Bodega runs entirely on public cloud services and is reachable over HTTPS at **<https://bodega-web-7r8o.onrender.com>** (API: <https://bodega-api-immu.onrender.com>).
