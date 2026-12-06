@@ -1,0 +1,144 @@
+NFR-761 / NFR-732 browser verification, 2026-12-05 (local evening; times below are UTC, 2026-12-06)
+Branch diushen/uat-results-documentation at b1f6780 (= main 0b2f4bf plus documentation), with the
+CHANNELS option added to scripts/browser_engines.mjs and the CHANNEL label fix in scripts/browser_a11y.mjs.
+Stack: compose.prodcheck.yml (production images, nginx bundle and API on separate origins), a fresh
+stack (down -v, up --wait) before each run. Synthetic data only. Host: Windows 10 Pro, Intel i7-5600U,
+Docker Desktop 29.9.2 (4 CPUs). Not the deployed Render system.
+
+1. Branded desktop browsers (installed on the host, driven by Playwright 1.65.2 `channel`), 00:49-00:50 UTC
+   CHANNELS=chrome,msedge node scripts/browser_engines.mjs   (exit code 0)
+   Playwright 1.49.1 (the version in the container image) launches Chrome 158 but cannot launch
+   Edge 158 ('Target page, context or browser has been closed' at launch); 1.65.2 launches both.
+
+   Google Chrome (desktop, branded)  158.0.8127.108  page errors: 0
+      pass   sign in (NFR-718)
+      pass   manual entry (UC3, FR-104)
+      pass   text capture, verify and confirm (UC2, UC4)
+      pass   history shows confirmed sales (UC5)
+      pass   seven days of sales give an estimate and advice (UC7, UC8, UC9; FR-401-406, FR-501)
+      pass   layout at this viewport (NFR-732)
+      pass   delete all data with typed DELETE (UC6, AC-21)
+      pass   empty dashboard leads to Capture, still signed in (FR-602)
+      pass   empty history leads to Capture without a page reload (FR-303)
+   Microsoft Edge (desktop, branded)  158.0.4370.61  page errors: 0
+      pass   sign in (NFR-718)
+      pass   manual entry (UC3, FR-104)
+      pass   text capture, verify and confirm (UC2, UC4)
+      pass   history shows confirmed sales (UC5)
+      pass   seven days of sales give an estimate and advice (UC7, UC8, UC9; FR-401-406, FR-501)
+      pass   layout at this viewport (NFR-732)
+      pass   delete all data with typed DELETE (UC6, AC-21)
+      pass   empty dashboard leads to Capture, still signed in (FR-602)
+      pass   empty history leads to Capture without a page reload (FR-303)
+
+2. Accessibility and layout in the branded browsers (scripts/browser_a11y.mjs after scripts/prodcheck.py),
+   axe-core WCAG 2.0/2.1 A and AA, 4 pages x widths 360/768/1280/1920 plus the sign-in page
+   Microsoft Edge 158.0.4370.61     17/17 combinations pass, failed: []
+   Google Chrome 158.0.8127.108     17/17 combinations pass, failed: []
+
+3. Playwright engine builds and mobile emulation (unchanged container run, mcr.microsoft.com/playwright:
+   v1.49.1-noble on the compose network), 00:50-00:52 UTC, exit code 0
+   Chromium (desktop)                     131.0.6778.33   9/9 steps pass, page errors: 0
+   Firefox (desktop)                      132.0           9/9 steps pass, page errors: 0
+   WebKit / Safari engine (desktop)       18.2            9/9 steps pass, page errors: 0
+   Android Chrome emulation (Pixel 7)     131.0.6778.33   9/9 steps pass, page errors: 0
+   iOS Safari emulation (iPhone 14)       18.2            9/9 steps pass, page errors: 0
+
+4. What this does and does not cover (NFR-761: two most recent major versions of Chrome, Safari,
+   Firefox and Edge on desktop; Chrome on Android 10+; Safari on iOS 16+; 100% of acceptance criteria)
+   - Chrome desktop: branded Chrome 158 passes the automated workflow. One major version only; the
+     previous major (157) was not available on this host.
+   - Edge desktop: branded Edge 158 passes. One major version only.
+   - Firefox desktop: Playwright's Firefox 132 engine build only; branded Firefox is not installed here.
+   - Safari desktop: Playwright WebKit 18.2 on Linux only. One external participant (P2, docs/testing.md
+     section 5) used Safari on a Mac and completed the acceptance scenarios; its version was not recorded.
+   - Android Chrome and iOS Safari: emulation only (Pixel 7, iPhone 14 viewport and user agent).
+     A manual check on a physical phone (reported 2026-12-05) opened the deployed app and signed
+     in without errors; the phone model, OS and browser versions were not recorded, and the other
+     workflow steps were not checked on it.
+   The automated workflow covers sign-in, manual entry, text capture with review and confirmation,
+   history, estimate and advice, layout, delete-all and the empty states. Photo capture is not part
+   of it (no AI key in the local stack: the mock provider answers).
+
+Raw JSON, branded run:
+{
+  "results": [
+    {
+      "browser": "Google Chrome (desktop, branded)",
+      "version": "158.0.8127.108",
+      "steps": {
+        "sign in (NFR-718)": "pass",
+        "manual entry (UC3, FR-104)": "pass",
+        "text capture, verify and confirm (UC2, UC4)": "pass",
+        "history shows confirmed sales (UC5)": "pass",
+        "seven days of sales give an estimate and advice (UC7, UC8, UC9; FR-401-406, FR-501)": "pass",
+        "layout at this viewport (NFR-732)": "pass",
+        "delete all data with typed DELETE (UC6, AC-21)": "pass",
+        "empty dashboard leads to Capture, still signed in (FR-602)": "pass",
+        "empty history leads to Capture without a page reload (FR-303)": "pass"
+      },
+      "layout": {
+        "/capture": {
+          "overflow": 0,
+          "smallTargets": [],
+          "smallText": 0
+        },
+        "/history": {
+          "overflow": 0,
+          "smallTargets": [],
+          "smallText": 0
+        },
+        "/analysis": {
+          "overflow": 0,
+          "smallTargets": [],
+          "smallText": 0
+        },
+        "/drafts": {
+          "overflow": 0,
+          "smallTargets": [],
+          "smallText": 0
+        }
+      },
+      "pageErrors": []
+    },
+    {
+      "browser": "Microsoft Edge (desktop, branded)",
+      "version": "158.0.4370.61",
+      "steps": {
+        "sign in (NFR-718)": "pass",
+        "manual entry (UC3, FR-104)": "pass",
+        "text capture, verify and confirm (UC2, UC4)": "pass",
+        "history shows confirmed sales (UC5)": "pass",
+        "seven days of sales give an estimate and advice (UC7, UC8, UC9; FR-401-406, FR-501)": "pass",
+        "layout at this viewport (NFR-732)": "pass",
+        "delete all data with typed DELETE (UC6, AC-21)": "pass",
+        "empty dashboard leads to Capture, still signed in (FR-602)": "pass",
+        "empty history leads to Capture without a page reload (FR-303)": "pass"
+      },
+      "layout": {
+        "/capture": {
+          "overflow": 0,
+          "smallTargets": [],
+          "smallText": 0
+        },
+        "/history": {
+          "overflow": 0,
+          "smallTargets": [],
+          "smallText": 0
+        },
+        "/analysis": {
+          "overflow": 0,
+          "smallTargets": [],
+          "smallText": 0
+        },
+        "/drafts": {
+          "overflow": 0,
+          "smallTargets": [],
+          "smallText": 0
+        }
+      },
+      "pageErrors": []
+    }
+  ],
+  "failed": []
+}

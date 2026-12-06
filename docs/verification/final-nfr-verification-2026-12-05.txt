@@ -1,0 +1,185 @@
+Final non-functional requirements verification, 2026-12-05 (Diushen, with Claude Code)
+Branch diushen/uat-results-documentation (PR #20) at b1f6780 = main 0b2f4bf plus documentation.
+Scope: the six requirements still "Partly delivered" (NFR-703, NFR-716, NFR-721, NFR-723, NFR-733,
+NFR-761). Times are UTC; the local runs were on the evening of 2026-12-05 local time (2026-12-06 UTC).
+Requirement wording: docs/requirements.md (SRS v2.0). Measurement rules (SRS section 5): 50 trials,
+95th percentile, "normal load" = up to 10 concurrent sessions, unless the requirement says otherwise.
+
+Every statement below is one of: implemented functionality, automated verification, manual
+verification, production verification, a quantitative criterion, or an external limitation. A
+missing measurement is not an implementation failure, and a functional observation is not proof of
+a quantitative criterion.
+
+Result: no status changes. Before and after this verification: 20 Delivered, 6 Partly delivered,
+0 Not yet verified (non-functional). New evidence was added for NFR-703, NFR-721, NFR-723 and
+NFR-761; NFR-716 and NFR-733 were reviewed and their records clarified.
+
+-----------------------------------------------------------------------------------------------
+NFR-703  Analysis refresh: recalculate and display within 3.0 s at p95, 5,000 confirmed records
+-----------------------------------------------------------------------------------------------
+Implemented: yes (batched snapshots and faster analysis, merged before 2026-11-30).
+Production measurement required? The SRS text does not say "on the deployed system"; it fixes the
+dataset (5,000 confirmed records) and, through SRS section 5, the load (10 sessions) and the
+percentile rule. The earlier records said NFR-703 stays partly delivered until it is measured on
+Render; that remains the team's position.
+
+Production measurement NOT run, deliberately. Meeting the stated conditions on Render would mean
+writing 5,000 synthetic records into the single live owner account (OWNER_ID is fixed per
+deployment, so they would mix with the real sales data) and running 10 concurrent sessions of
+analysis refreshes against the free instance. Both need explicit authorization, and there is no
+isolated production-equivalent Render environment. Nothing was written to production.
+
+Existing evidence, preserved (docs/verification/data-storage-2026-11-30.txt): 16-CPU host, Docker
+Desktop, compose.prodcheck.yml, fresh stack, synthetic 5,000 records, 10 VUs x 50 refreshes:
+k6 p95 1.070 s and 1.043 s (1.215 s with the API limited to 1 CPU); browser refresh-to-display
+p95 0.974 s unthrottled and 1.422 s on the SRS 4G profile with 4x CPU throttle. PASS on that host.
+
+New evidence, this host (Windows 10 Pro, Intel Core i7-5600U, 2 cores / 4 logical CPUs, Docker
+Desktop 29.9.2 with 4 CPUs and 5.6 GiB), same commit, same scripts, fresh stack per run:
+                                     time (UTC)   requests      min    median  p95    max
+  scripts/prodcheck.py (API, 10 x 50)  00:55      50 x 200       -     2.874   3.576   -     FAIL
+  scripts/nfr703_load.k6.js run 1      00:57      50/50, 0 err  1.39   2.69    3.87   4.44   FAIL
+  scripts/nfr703_load.k6.js run 2      00:58      50/50, 0 err  1.99   3.75    4.49   5.96   FAIL
+  (k6 0.54.0 exit code 99 = threshold crossed; 100% checks: status 200 and all 100 items.)
+  The same host measured 5.416 s on 2026-11-29 before the performance fixes, so the fixes helped
+  here too, but not enough.
+
+Conclusion: the result is host-dependent. It passes with margin on a 16-CPU host and fails on a
+4-CPU laptop. The deployed API runs on Render's free instance (0.1 CPU, deployment.md section 11),
+which has far less CPU than either local host, so the local passes cannot be carried over to
+production. Status stays Partly delivered. What closes it: an authorized measurement on Render
+(or an isolated copy with the same instance type) with the 5,000-record dataset, or a larger
+instance or per-day analysis caching (deployment.md section 11, future work). The earlier wording
+"passes locally with margin" is corrected to say which host.
+
+-----------------------------------------------------------------------------------------------
+NFR-716  AI provider terms: no training, deletion within 30 days
+-----------------------------------------------------------------------------------------------
+Reviewed docs/privacy.md section 3 and the account checklist (completed by the key's account
+owner on 2026-12-05). Unchanged: the published terms meet the requirement for normal traffic (no
+training on API data by default; deletion within 30 days), except the provider's Usage Policy
+exception: inputs flagged by its safety systems can be kept up to 2 years. That exception is the
+provider's policy, not a Bodega implementation gap, and it is outside the team's control without a
+zero-data-retention agreement. No different provider or agreement is introduced. Status: Partly
+delivered (external limitation).
+
+-----------------------------------------------------------------------------------------------
+NFR-721  Availability at least 99.0% during scheduled demonstration and grading windows,
+         measured by a health check every 5 minutes
+-----------------------------------------------------------------------------------------------
+Implemented: deployed on Render; deploy pipeline with smoke test and rollback; hourly monitor
+(.github/workflows/monitor.yml, cron "17 * * * *", runs scripts/deploy_smoke.py); window tool
+scripts/availability_check.py (5-minute checks).
+
+Recovered evidence (public GitHub API, repository User340383/bodega, read 2026-12-06 01:00 UTC):
+a) Hourly monitor, "Production uptime": every run on record (8). GitHub ran the schedule far less
+   often than hourly: 8 runs over 4 days, not about 96. Scheduled runs are not guaranteed by
+   GitHub Actions.
+     run id        started (UTC)          result
+     46748910123   2026-12-01 21:26:45    skipped (production URLs not configured yet)
+     46933758426   2026-12-02 17:33:27    skipped (production URLs not configured yet)
+     47187204903   2026-12-03 19:38:22    success
+     47314812492   2026-12-04 10:19:23    success
+     47411730692   2026-12-04 19:46:12    success
+     47467980254   2026-12-05 02:30:50    failure (smoke step failed after 2 s)
+     47518313496   2026-12-05 12:11:26    success
+     47566658375   2026-12-05 20:39:13    success
+   Of 6 runs that checked the live app, 5 passed and 1 failed. The failed run's log is not
+   readable without repository authentication (HTTP 403), so its failing check is not known.
+b) Deploys to production (GitHub deployments and the CI "Deploy to Render" job):
+     2026-12-03 21:44  01b443d  success
+     2026-12-04 23:57-2026-12-05 00:14  251a30f  attempt 1 failed (deploy, smoke test, rollback step)
+     2026-12-05 02:29-02:45             251a30f  attempt 2 failed
+     2026-12-05 21:00-21:01             251a30f  attempt 3 success
+     2026-12-05 21:56-21:57             0b2f4bf  success (smoke test passed)
+   The monitor failure at 02:30:55 falls inside deploy attempt 2 (02:29-02:45). The two are
+   recorded together; the cause of either failure was not recoverable from public data.
+c) Live smoke test run for this verification: 2026-12-06 01:04:25 UTC, scripts/deploy_smoke.py
+   against https://bodega-api-immu.onrender.com and https://bodega-web-7r8o.onrender.com without
+   the access code (read-only): 12/12 checks passed; API and frontend both report 0b2f4bf.
+
+These are not an NFR-721 measurement: the requirement needs 5-minute checks across the scheduled
+demonstration and grading windows, and the hourly monitor is neither 5-minute nor tied to a window.
+
+d) Ad-hoc 60-minute window measured for this verification, see section "NFR-721 ad-hoc window"
+   at the end of this file and docs/verification/availability-2026-12-05-adhoc.txt.
+
+Status: Partly delivered. What closes it: availability_check.py run during each scheduled
+demonstration or grading window (the team announces the windows), results kept in
+docs/verification/, and the percentage computed across all of them.
+
+-----------------------------------------------------------------------------------------------
+NFR-723  Error logging with the required fields, no sensitive content, retained for 30 days
+-----------------------------------------------------------------------------------------------
+Implemented and tested: the fields and the 0-sensitive-values rule (test_resilience and the logging
+tests; AI, storage, database and HTTP failures). Logs go to stdout and are kept by Render.
+
+Retention, from Render's documentation (https://render.com/docs/logging, "Log limits" >
+"Retention period", read 2026-12-06): "Render's log retention period depends on your workspace's
+plan": Hobby 7 days, Pro 14 days, Scale / Enterprise 30 days. "Logs older than your current
+retention period are no longer available, even if you upgrade your plan to extend the period."
+"If you need to retain logs for a longer period, you can stream your logs to a third-party logging
+provider." (https://render.com/docs/log-streams describes syslog/HTTPS log streams.)
+
+Account evidence: the repository does not record the team's Render workspace plan, and no account
+evidence or log archive was available for this verification. render.yaml shows free web services
+and a basic-256mb database; these are service plans, not the workspace plan. So 30-day retention
+is verified only if the workspace is on Scale or Enterprise; on Hobby (7 days) or Pro (14 days) it
+is not met. No architecture change or paid service was introduced. Status: Partly delivered
+(external limitation, unverified). What closes it: the workspace owner confirms the plan in the
+Render dashboard, or the team approves a log stream to a provider that keeps 30 days.
+
+-----------------------------------------------------------------------------------------------
+NFR-733  Usability: at least 4 of 5 first-time participants complete the 5-row text task
+         without assistance in 3 minutes or less
+-----------------------------------------------------------------------------------------------
+Preserved (docs/testing.md section 5): 5 external participants; 3 text and 2 photo captures; all
+completed capture, review and confirmation; 0 functional errors; satisfaction 4.4/5 (three 4s,
+two 5s); improvements: easier sign-in, smoother processing feedback.
+
+Timing recovery: no reliable source of human task times exists. The tracker recorded no times,
+and backend request durations measure only server processing, not a person reading, typing,
+checking and confirming, so they are not used as task times. First-time status and assistance are
+not recorded per participant. Nothing was reconstructed.
+
+Time-limit discrepancy: scenario T2 in the test plan says "done within 5 minutes"; NFR-733 says 3
+minutes. The sessions used the plan as written and recorded no times, so neither limit was
+applied. The plan now notes the discrepancy, and the timed protocol below uses 3 minutes.
+
+Status: Partly delivered (functional acceptance done; the timed criterion is not measured).
+Protocol for the missing timed validation is in docs/testing.md section 5.5.
+
+-----------------------------------------------------------------------------------------------
+NFR-761  Two most recent major versions of Chrome, Safari, Firefox and Edge on desktop; Chrome on
+         Android 10+; Safari on iOS 16+; 100% of acceptance criteria on each
+-----------------------------------------------------------------------------------------------
+Evidence by kind (details: docs/verification/NFR-761-branded-browsers-2026-12-05.txt):
+- Automated, branded desktop browsers (new): Google Chrome 158.0.8127.108 and Microsoft Edge
+  158.0.4370.61 on Windows 10, 9/9 workflow steps each, 0 page errors; axe 17/17 each.
+- Automated, engine builds (rerun): Chromium 131, Firefox 132, WebKit 18.2, 9/9 each.
+- Automated, mobile emulation (rerun): Pixel 7 (Chromium 131) and iPhone 14 (WebKit 18.2), 9/9 each.
+- Manual, external desktop browsers (acceptance testing, versions not recorded): Brave (P1),
+  Safari on Mac (P2), Chrome (P3, P4, P5): every scenario passed functionally.
+- Manual, physical mobile sign-in (new observation, reported 2026-12-05): the deployed app opened
+  on a phone and sign-in worked with no authentication errors. Phone model, OS and browser
+  versions were not recorded; the other workflow steps were not checked on the phone.
+- Not tested: a second major version of any browser; branded Firefox; desktop Safari with a
+  recorded version; the full workflow on a physical Android 10+ phone in Chrome and on a physical
+  iPhone with iOS 16+ in Safari.
+Status: Partly delivered. Remaining manual checklist: docs/testing.md section 6.
+
+-----------------------------------------------------------------------------------------------
+NFR-721 ad-hoc window
+-----------------------------------------------------------------------------------------------
+File: docs/verification/availability-2026-12-05-adhoc.txt. Ad-hoc, NOT a scheduled demonstration or
+grading window, and not presented as one.
+  Window:     2026-12-06 00:43:42 to 01:38:42 UTC (60-minute run, 12 checks)
+  Frequency:  every 5 minutes; API /health 200 {"status":"ok"} and frontend shell, 30 s timeout each
+  Checks:     12 total, 12 successful, 0 failed
+  Result:     100.0% (the NFR-721 target is 99.0% across all scheduled windows)
+  Interruptions: none observed. Cold starts: the first check passed within 30 s; the script does
+  not record response times, so a cold start cannot be confirmed or ruled out.
+  Production commit 0b2f4bf throughout. The only other traffic from this verification was the
+  read-only smoke test at 01:04:25 UTC.
+This shows the measurement tool working against production and one clean hour. It does not verify
+NFR-721, which is defined over the scheduled windows.

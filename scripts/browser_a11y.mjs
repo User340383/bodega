@@ -1,8 +1,10 @@
 // NFR-732 accessibility and layout check against compose.prodcheck.yml (production nginx bundle and
 // API on separate origins), in Microsoft Edge driven by Playwright with axe-core.
 //
-//   npm i playwright@1.49.1 @axe-core/playwright@4.10.1   (in a scratch folder; not a dependency)
-//   node browser_a11y.mjs                                  (after scripts/prodcheck.py loaded data)
+//   npm i playwright@1.65.2 @axe-core/playwright@4.10.1   (in a scratch folder; not a dependency.
+//                                                          1.49.1 cannot launch Edge 158)
+//   node browser_a11y.mjs                                  (after scripts/prodcheck.py loaded data;
+//                                                          CHANNEL=chrome for Google Chrome)
 //
 // Pages x widths (360, 768, 1280, 1920 px). For each combination:
 //   - axe-core: 0 violations of the WCAG 2.0/2.1 A and AA rules;
@@ -24,7 +26,9 @@ const PAGES = [
   ['/analysis', 'main'],
 ]
 
-const browser = await chromium.launch({ channel: process.env.CHANNEL || 'msedge' })
+const CHANNEL = process.env.CHANNEL || 'msedge'  // or 'chrome' for Google Chrome
+const browser = await chromium.launch({ channel: CHANNEL })
+const BROWSER = `${{ msedge: 'Microsoft Edge', chrome: 'Google Chrome' }[CHANNEL] || CHANNEL} ${browser.version()}`
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
 const page = await context.newPage()
 const results = []
@@ -93,7 +97,7 @@ await browser.close()
 
 const failed = results.filter(r => r.violations.length || r.overflow > 0 || r.smallText.length || r.smallTargets.length)
 console.log(JSON.stringify({
-  browser: 'Microsoft Edge (Chromium)', axe: '@axe-core/playwright 4.10.1, WCAG 2.0/2.1 A and AA',
+  browser: BROWSER, axe: '@axe-core/playwright 4.10.1, WCAG 2.0/2.1 A and AA',
   combinations: results.length, passed: results.length - failed.length,
   failed: failed.map(r => ({ page: r.page, width: r.width, violations: r.violations, overflow: r.overflow,
     smallText: r.smallText.slice(0, 5), smallTargets: r.smallTargets.slice(0, 5) })),

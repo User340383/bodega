@@ -29,7 +29,7 @@ gitleaks scan of the full history (NFR-712).
 | Open submissions (NEEDS_VERIFICATION, AI_UNAVAILABLE, REJECTED) | 30 days, or when the owner discards them | Row and image deleted |
 | Confirmed sales | Until the owner deletes the submission | `DELETE /api/v1/submissions/{id}`, typed-DELETE confirmation in History |
 | Baseline snapshots | 30 days after their analysis date, or any deletion | Deleted by the sweep or with the submission |
-| Application logs | Render plan log retention, at most 30 days | JSON lines on stdout. Allow-listed fields only: no inputs, prompts, model output or access code (NFR-723) |
+| Application logs | Render workspace-plan log retention: 7 days (Hobby), 14 (Pro) or 30 (Scale/Enterprise); the team's plan is not confirmed (NFR-723) | JSON lines on stdout. Allow-listed fields only: no inputs, prompts, model output or access code (NFR-723) |
 
 The sweep runs at startup and every 6 hours. Tests: `tests/test_final_contract.py` (purge,
 storage outage, stale sweep, deletion).

@@ -21,11 +21,11 @@ Measured on the production images with 5,000 records, 10 concurrent sessions whe
 |---|---|---|
 | NFR-701 validation | 0.051 s | 2.0 s |
 | NFR-702 draft display | 0.087 s | 8.0 s |
-| NFR-703 analysis refresh | 1.07 s (API), 1.42 s (display, 4G) | 3.0 s |
+| NFR-703 analysis refresh | 1.07 s (API), 1.42 s (display, 4G) on a 16-CPU host; 3.87–4.49 s (API) on a 4-CPU laptop | 3.0 s |
 | NFR-704 dashboard render on 4G | 2.881 s | 3.0 s |
 | NFR-705 progress indicator | 0.474 s | 1.0 s |
 
-NFR-703 failed at first (4.3–5.9 s). Faster analysis code and batched snapshot writes fixed it. It has not yet been re-measured on Render.
+NFR-703 failed at first (4.3–5.9 s). Faster analysis code and batched snapshot writes brought it to 1.07 s on a 16-CPU machine. On 2026-12-05 the same test on a 4-CPU laptop still failed, at 3.87 s and 4.49 s, so the result depends on the hardware. It has not been measured on Render, whose free instance has 0.1 CPU. That would need 5,000 test records in the live owner account, which was not authorized.
 
 ## 4.3 Security
 
@@ -41,4 +41,35 @@ See Section 5. The harness, privacy steps and failure paths pass, and 20 of 20 f
 
 ## 4.5 Acceptance testing
 
-[To be completed from docs/testing.md §5 after the sessions: who took part (initials only), the five tasks, success per task, problems observed, and what the team changed afterwards.]
+Five people from outside the team tested the deployed app, above the Milestone 6 minimum of three. They were non-technical users, identified here only as P1–P5. They used these computers and browsers: P1 a Lenovo ThinkPad with Brave, P2 a Mac with Safari, P3 an Alienware with Chrome, P4 an HP with Chrome, and P5 a Lenovo ThinkPad with Chrome. All signed in with the shop's access code and worked through five tasks, following the session protocol in docs/testing.md §5.1:
+
+| Task | What the participant did | Result |
+|---|---|---|
+| T1 | Sign in with the access code | 5/5 |
+| T2 | Capture a sales log, check the highlighted values and confirm (3 from text, 2 from a photo) | 5/5 functional (untimed) |
+| T3 | Type yesterday's sales by hand | 5/5 |
+| T4 | Find the suggested bread stock for next week on Analysis | 5/5 |
+| T5 | Delete all sales data | 5/5 |
+
+- **Errors:** none. Every participant captured sales, reviewed and confirmed the draft, and completed the other tasks.
+- **Satisfaction:** 4.4 out of 5 on average (three ratings of 4, two of 5).
+- **Problems observed:** the access code is hard to remember and type, and processing a sales log did not always feel smooth. Participants suggested email-and-password sign-in, and clearer loading and processing status.
+- **What the team changed afterwards:** nothing in the application. Neither finding was a functional defect, and both are recorded as future work.
+- **What these sessions do not show:** completion times were not recorded, and two participants used a photo instead of the text task. So NFR-733's timed criterion (at least 4 of 5 first-time users finish the 5-row text task unaided within 3 minutes) is not verified. Its plan said 5 minutes for T2 against NFR-733's 3, and the follow-up uses 3. The protocol is in docs/testing.md §5.5.
+
+Separately, signing in to the live app was checked manually on a physical phone and worked without errors. The phone's model and browser version were not recorded.
+
+## 4.6 What remains to verify
+
+Every functional requirement is delivered and tested. Six non-functional requirements remain partly delivered. None is a missing feature: each lacks a measurement, or is limited by an external provider or plan.
+
+| Requirement | What is missing | Kind |
+|---|---|---|
+| NFR-703 analysis refresh ≤ 3.0 s | A measurement on Render. It passes on a 16-CPU host and fails on a 4-CPU laptop | Production measurement |
+| NFR-721 availability ≥ 99% in demo windows | 5-minute checks during the scheduled windows. Hourly monitoring is not enough | Production measurement |
+| NFR-733 usability | A timed session with 5 first-time users | Manual measurement |
+| NFR-761 browsers and devices | Physical Android and iPhone runs, Firefox, Safari, and the previous major versions. Chrome and Edge 158 pass | Manual verification |
+| NFR-723 30-day log retention | Render keeps 30 days only on Scale/Enterprise workspaces; the team's plan is unconfirmed | External plan |
+| NFR-716 provider terms | The provider may keep inputs that its safety systems flag for up to 2 years | External provider policy |
+
+Details: docs/testing.md §6 and docs/verification/final-nfr-verification-2026-12-05.txt.

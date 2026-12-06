@@ -60,6 +60,7 @@ Everything needs Docker Desktop and runs from the repository root.
 | AI benchmarks | `cd backend && python -m benchmarks.synthetic_set /tmp/bench && python -m benchmarks.extraction_benchmark /tmp/bench --provider claude` ([ai-feature.md](ai-feature.md) §6) |
 | Live smoke test | `python scripts/deploy_smoke.py --api https://bodega-api-immu.onrender.com --web https://bodega-web-7r8o.onrender.com` |
 | Availability during a demo window (NFR-721) | `python scripts/availability_check.py --api … --web … --minutes 60 --out docs/verification/availability-<date>.txt` |
+| Branded Chrome and Edge (NFR-761) | `CHANNELS=chrome,msedge node scripts/browser_engines.mjs` with Playwright 1.65.2 on the host, against `compose.prodcheck.yml` (see the file header) |
 | Manual browser checklist | [manual-tests.md](manual-tests.md), MT-01 to MT-07 |
 
 ## 4. Latest results
@@ -74,7 +75,12 @@ Everything needs Docker Desktop and runs from the repository root.
 | Lint, types, Mermaid, secret scan | pass: Ruff, Pyright, ESLint, 11 diagrams, Gitleaks 0 leaks | — |
 | Production images | pass: both images start, migrate, and answer health, version and auth checks | — |
 
-**Live system.** The post-deploy smoke test passes 12/12 on <https://bodega-web-7r8o.onrender.com>; the last pipeline deploy was on 2026-12-03, run 47209295753. The hourly uptime check has run green since 2026-12-03.
+**Live system.**
+- **Smoke test:** the post-deploy smoke test passes 12/12 on <https://bodega-web-7r8o.onrender.com>. It last ran on 2026-12-06 01:04 UTC, read-only, with both services on commit 0b2f4bf.
+- **Last deploy:** 2026-12-05, run 47573766488, smoke test passed.
+- **Failed deploys:** the deploy of 251a30f failed twice before it succeeded on the third attempt.
+- **Hourly uptime check:** GitHub ran it 6 times against the live app between 2026-12-03 and 2026-12-05, not hourly. 5 runs passed. The run at 2026-12-05 02:30 UTC failed during the second failed deploy, and its log is not public.
+- **Details:** [`verification/final-nfr-verification-2026-12-05.txt`](verification/final-nfr-verification-2026-12-05.txt).
 
 **Non-functional measurements.** 50 trials each, 95th percentile; logs in [`verification/`](verification/):
 
@@ -82,7 +88,7 @@ Everything needs Docker Desktop and runs from the repository root.
 |---|---|---|
 | NFR-701 validation response | p95 0.051 s | ≤ 2.0 s |
 | NFR-702 draft display after the AI answers | p95 0.087 s | ≤ 8.0 s |
-| NFR-703 analysis refresh, 5,000 records, 10 sessions | API p95 1.07 s (k6); refresh-to-display p95 1.42 s on 4G with 4× CPU throttle (local, 2026-11-30) | ≤ 3.0 s |
+| NFR-703 analysis refresh, 5,000 records, 10 sessions | 16-CPU host (2026-11-30): API p95 1.07 s (k6), refresh-to-display p95 1.42 s on 4G with 4× CPU throttle. 4-CPU laptop (2026-12-05): API p95 3.87 s and 4.49 s (k6), **fails**. Not measured on Render | ≤ 3.0 s |
 | NFR-704 dashboard render, 5,000 records, 4G | p95 2.881 s | ≤ 3.0 s |
 | NFR-705 progress indicator / guidance outcome | p95 0.474 s / 1.662 s | ≤ 1.0 s / 16 s |
 | NFR-714 malicious and invalid inputs | 30/30 rejected server-side | 100% |
@@ -139,10 +145,12 @@ Five real participants who are not members of the Bodega development team tested
 | # | Task (read to the participant) | Succeeds when (acceptance criterion) |
 |---|---|---|
 | T1 | "Sign in with this code." | Reaches the Capture page (AC for NFR-718) |
-| T2 | "Record today's sales from this text: 5 lines given on a card. Check any highlighted value and save." | 5 rows confirmed; appears in History; done within 5 minutes (NFR-733, AC-03, AC-05) |
+| T2 | "Record today's sales from this text: 5 lines given on a card. Check any highlighted value and save." | 5 rows confirmed; appears in History; done within 5 minutes† (NFR-733, AC-03, AC-05) |
 | T3 | "Record yesterday's sales by typing them yourself: Bread 4 at 1.50, Milk 2 at 2.25." | Saved through **Enter manually** with the right date (AC-18) |
 | T4 | "Find out how much bread you should stock for the next week." | Reads Bread's suggested stock on Analysis; uses the provided 14-day history (AC-07, FR-406) |
 | T5 | "Delete all your sales data." | Types DELETE and sees the number of deleted records (AC-21) |
+
+† **Correction (2026-12-05).** T2's 5-minute limit does not match NFR-733, which allows 3 minutes. The table is kept as it was used in the sessions. No times were recorded, so neither limit was applied to any result in §5.2–§5.3. Any timed session meant to verify NFR-733 uses **3 minutes** (§5.5).
 
 ### 5.2 Participants and results per task
 
@@ -220,9 +228,18 @@ NFR-733 ([requirements.md](requirements.md)): "In a usability test with 5 partic
 - **Demonstrated:** sales capture works for real users. All five captured, reviewed and confirmed their sales without functional errors.
 - **Met:** the Milestone 6 requirement for at least 3 external participants.
 - **Not verified:** the specific timed usability threshold.
-- **To close it:** a follow-up session using the protocol in §5.1. Five first-time participants each do the 5-row text task (T2) without help while the time is recorded. NFR-733 passes if at least 4 finish within 3 minutes.
+- **No times can be recovered.** The tracker recorded none. Backend request durations measure only server processing, not a person reading, typing, checking and confirming, so they are not task times. Whether each participant was a first-time user, and whether anyone was helped, was not recorded per participant. None of this is reconstructed.
 
-**Two different time limits.** NFR-733 sets 3 minutes; T2 in the scenario table allows 5 minutes. The follow-up must use 3 minutes to verify NFR-733.
+**Two different time limits.** NFR-733 sets 3 minutes; T2 in the scenario table allows 5 minutes (see the correction under the table). The follow-up must use 3 minutes to verify NFR-733.
+
+**Protocol for the timed follow-up (closes NFR-733):**
+1. **Participants:** 5 people who have never used Bodega. They must not be the five above or team members. Record only P6–P10 and "first-time user: yes".
+2. **Setup:** wake the services by opening **Analysis** a minute before. Sign in on the test device yourself, so the task starts at Capture, and delete all data before each participant. Hand over a card with the same 5-line text sales log, with one value written ambiguously so that the AI is likely to highlight it. If no value is highlighted, record that, because the task then cannot be done as specified.
+3. **Task, read aloud once:** "Record these sales from the text on the card, check any highlighted value, and confirm them." Do not demonstrate or explain anything.
+4. **Timing:** a second team member uses a stopwatch. Start when the participant first touches the Capture page. Stop when "Sales saved." appears after confirmation.
+5. **Assistance:** any hint, answer or pointing counts as assisted. Record "assisted: yes/no" and do not stop the clock.
+6. **Record per participant:** time in seconds, completed yes/no, assisted yes/no, device and browser. Use no names.
+7. **Pass rule:** at least 4 of 5 complete it unassisted in 180 s or less. Report the times as recorded, and save them in `docs/verification/`.
 
 ### 5.6 Participant feedback
 
@@ -259,11 +276,18 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 | Requirement | Reason | What closes it |
 |---|---|---|
 | NFR-716 | Published terms and the key owner's account checked (2026-12-05); inputs flagged by the provider's safety systems can be kept up to 2 years | A zero-data-retention agreement with the provider |
-| NFR-703 | Passes locally with margin; not measured on the deployed system | Optional rerun against Render |
-| NFR-721 | Uptime is monitored hourly; no demo window has been measured with 5-minute checks yet | Run `availability_check.py` during each demo or grading window |
-| NFR-723 | Fields and content tested; 30-day log retention depends on the Render plan | Confirm Render's log retention for the plan, or ship logs elsewhere |
+| NFR-703 | Passes on a 16-CPU host (p95 1.07 s) but fails on a 4-CPU laptop (p95 3.87–4.49 s, 2026-12-05). Not measured on Render, whose free API instance has 0.1 CPU. Measuring it there would mean writing 5,000 records into the live owner account, which needs authorization | An authorized measurement on Render or an identical isolated instance; a larger instance or per-day analysis caching if it fails (deployment.md §11) |
+| NFR-721 | The hourly monitor (6 live runs, 5 passed) and a 60-minute ad-hoc window of 5-minute checks on 2026-12-06 (12/12, 100%, `verification/availability-2026-12-05-adhoc.txt`) are not scheduled windows. No scheduled demonstration or grading window has been measured | Run `availability_check.py` during each announced demo or grading window |
+| NFR-723 | Fields and content tested. Render keeps logs 7 days on Hobby, 14 on Pro and 30 on Scale/Enterprise. The team's workspace plan is not recorded | The workspace owner confirms the plan, or the team approves a 30-day log stream |
 | NFR-733 | Five external participants completed the capture workflow without functional errors, untimed; 3 used text and 2 used photos (§5) | A timed session: 5 first-time participants, the 5-row text task without help, at least 4 within 3 minutes (§5.5) |
-| NFR-761 | Engines tested (Chromium, Firefox, WebKit, mobile emulation); branded browsers and physical devices not tested | Run the core journey on a physical Android and iPhone |
+| NFR-761 | Automated: branded Chrome 158 and Edge 158, plus the Chromium, Firefox and WebKit engines and mobile emulation. Manual: external participants on Safari, Chrome and Brave desktop, and sign-in on a physical phone (versions not recorded). Not tested: a second major version of each browser, branded Firefox, and the full workflow on a physical Android or iPhone | The checklist below |
+
+**NFR-761 remaining manual checklist.** For each browser, record the exact version and run the acceptance scenarios T1–T5 (§5.1) on the live app. Every step must pass:
+- [ ] Chrome on Android 10 or later, physical phone: T1–T5, including photo capture with the camera.
+- [ ] Safari on iOS 16 or later, physical iPhone: T1–T5, including photo capture with the camera.
+- [ ] Firefox desktop, current and previous major version.
+- [ ] Safari desktop (macOS), current and previous major version.
+- [ ] Chrome and Edge desktop, previous major version (157). Version 158 already passes the automated run.
 
 **Matrix** (generated from [requirements.md](requirements.md) §3):
 
@@ -308,7 +332,7 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 | FR-602 | Delivered | ResultsDashboard.test, AC-13 |
 | NFR-701 | Delivered | prodcheck.py: p95 0.051 s |
 | NFR-702 | Delivered | browser_nfr.mjs: p95 0.087 s |
-| NFR-703 | Partly delivered | nfr703_load.k6.js: p95 1.07 s; nfr703_refresh_display.mjs: p95 1.42 s on the 4G profile (local, 2026-11-30). Not yet measured on Render |
+| NFR-703 | Partly delivered | nfr703_load.k6.js: p95 1.07 s; nfr703_refresh_display.mjs: p95 1.42 s on the 4G profile (16-CPU host, 2026-11-30). 4-CPU laptop 2026-12-05: k6 p95 3.87 s and 4.49 s, fail. Not yet measured on Render |
 | NFR-704 | Delivered | browser_nfr.mjs: p95 2.881 s |
 | NFR-705 | Delivered | browser_nfr.mjs |
 | NFR-711 | Delivered | deploy_smoke.py on every deploy (HTTPS redirect, HSTS) |
@@ -319,9 +343,9 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 | NFR-716 | Partly delivered | privacy.md §3: published terms and account checklist checked; policy-flag exception remains |
 | NFR-717 | Delivered | test_masking |
 | NFR-718 | Delivered | test_security, test_access_control |
-| NFR-721 | Partly delivered | scripts/availability_check.py (5-minute checks during a window); monitor.yml hourly between windows. No window measured yet |
+| NFR-721 | Partly delivered | scripts/availability_check.py (5-minute checks during a window); monitor.yml hourly between windows. Ad-hoc 60-minute check 2026-12-06; no scheduled window measured yet |
 | NFR-722 | Delivered | test_resilience |
-| NFR-723 | Partly delivered | fields and content tested (test_resilience, logging tests); 30-day retention depends on the Render plan and is not verified |
+| NFR-723 | Partly delivered | fields and content tested (test_resilience, logging tests); Render keeps 30 days only on Scale/Enterprise workspaces, plan not verified |
 | NFR-724 | Delivered | test_resilience: 20 + 20 timeouts |
 | NFR-725 | Delivered | nfr725_restart_trial.py: 10/10 |
 | NFR-731 | Delivered | test_readability, messages.test.js |
@@ -331,4 +355,4 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 | NFR-751 | Delivered | Claude benchmark 2026-12-05: 293 of 293 HIGH fields correct (ai-feature.md §6) |
 | NFR-752 | Delivered | Claude benchmark 2026-12-05: 10 of 10 unreadable photos rejected |
 | NFR-753 | Delivered | Claude benchmark 2026-12-05: 16 of 20 displayable (80%) in two runs, 0 ungrounded |
-| NFR-761 | Partly delivered | browser_engines.mjs: Chromium, Firefox, WebKit, mobile emulation |
+| NFR-761 | Partly delivered | browser_engines.mjs: branded Chrome 158 and Edge 158; Chromium, Firefox, WebKit, mobile emulation. Physical phone sign-in only (manual) |

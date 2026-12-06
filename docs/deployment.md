@@ -170,7 +170,7 @@ Render terminates TLS with managed certificates for every `onrender.com` host, a
 | Metrics | Render → service → **Metrics** (CPU, memory, requests, response times). |
 | Deploy history | GitHub → `production` environment; Render → service → **Events**. |
 
-The monitor runs hourly, not more often, because every check wakes the free-plan services, which share 750 free instance hours a month.
+The monitor runs hourly, not more often, because every check wakes the free-plan services, which share 750 free instance hours a month. GitHub does not guarantee scheduled runs. From 2026-12-03 to 2026-12-05 it ran the monitor only 6 times, so the monitor is an alert, not an availability measurement. NFR-721 is measured with `scripts/availability_check.py` during each scheduled window.
 
 ## 9. One-time setup: switch Render to the CI images
 
