@@ -9,10 +9,22 @@
 // Engines are the Playwright builds of Chromium, Firefox and WebKit (the Safari engine) on Linux;
 // device rows emulate an Android Chrome and an iPhone Safari viewport and user agent. These are not
 // the branded desktop browsers or physical phones that NFR-761 names.
+//
+// Branded desktop browsers: CHANNELS=chrome,msedge runs the same workflow in the Google Chrome and
+// Microsoft Edge installed on the host (Playwright `channel`), against the stack's published ports.
+// Run it on the host, not in the container (no browser download is needed). The Playwright release
+// must support the installed browsers: 1.49.1 cannot launch Edge 158, 1.65.2 runs Chrome and Edge 158.
+//
+//   docker compose -f compose.prodcheck.yml up -d --build --wait
+//   npm i playwright@1.65.2 && CHANNELS=chrome,msedge node scripts/browser_engines.mjs
 import net from 'node:net'
 import { chromium, devices, firefox, webkit } from 'playwright'
 
-for (const [port, host, target] of [[8090, 'web', 8080], [8091, 'api', 8000]]) {
+const CHANNELS = (process.env.CHANNELS || '').split(',').filter(Boolean)
+const BRANDED = { chrome: 'Google Chrome (desktop, branded)', msedge: 'Microsoft Edge (desktop, branded)' }
+
+// In the container the relay keeps the production origins; on the host the stack already serves them.
+for (const [port, host, target] of CHANNELS.length ? [] : [[8090, 'web', 8080], [8091, 'api', 8000]]) {
   net.createServer(client => {
     const upstream = net.connect(target, host)
     client.pipe(upstream).pipe(client)
@@ -22,7 +34,8 @@ for (const [port, host, target] of [[8090, 'web', 8080], [8091, 'api', 8000]]) {
 
 const WEB = 'http://127.0.0.1:8090'
 const CODE = 'prodcheck-access-code'
-const RUNS = [
+const RUNS = CHANNELS.length ? CHANNELS.map(channel => [BRANDED[channel] || channel, chromium,
+  { viewport: { width: 1280, height: 900 } }, { channel }]) : [
   ['Chromium (desktop)', chromium, { viewport: { width: 1280, height: 900 } }],
   ['Firefox (desktop)', firefox, { viewport: { width: 1280, height: 900 } }],
   ['WebKit / Safari engine (desktop)', webkit, { viewport: { width: 1280, height: 900 } }],
@@ -52,10 +65,10 @@ function businessDays(count) {
 }
 
 const results = []
-for (const [name, engine, options] of RUNS) {
+for (const [name, engine, options, launch = {}] of RUNS) {
   const steps = {}
   const errors = []
-  const browser = await engine.launch()
+  const browser = await engine.launch(launch)
   // The owner's device shares the business timezone (APP_TIMEZONE); the container runs in UTC.
   const page = await (await browser.newContext({ ...options, timezoneId: 'America/Santo_Domingo' })).newPage()
   page.on('pageerror', error => errors.push(String(error)))

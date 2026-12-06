@@ -1,0 +1,32 @@
+NFR-721 ad-hoc availability window, 2026-12-05 local evening (2026-12-06 UTC).
+NOT a scheduled demonstration or grading window: it was run during the final NFR verification to
+exercise scripts/availability_check.py against the live services. It does not stand in for the
+scheduled windows NFR-721 names, and no maintenance was announced or excluded.
+Command (run from a Windows 10 laptop, home network):
+  python scripts/availability_check.py --api https://bodega-api-immu.onrender.com \
+      --web https://bodega-web-7r8o.onrender.com --minutes 60 --out <file>
+Frequency: every 5 minutes (SRS section 5), 12 checks from 00:43:42 to 01:38:42 UTC. A check
+succeeds only if the API /health answers 200 {"status":"ok"} and the frontend serves its shell,
+each within 30 seconds. Production commit during the window: 0b2f4bf (both services).
+Other traffic to production in the window from this verification: one read-only
+scripts/deploy_smoke.py run at 01:04:25 UTC (12/12 passed). Nothing was written to production.
+Cold starts: the services had had no traffic from this verification before 00:43; the first check
+passed within its 30-second limit. Response times are not recorded by the script, so whether a
+cold start happened cannot be told from this log.
+Result: 12 total, 12 successful, 0 failed, 100.0%; no interruptions observed.
+
+Script output:
+NFR-721 availability window: 12 checks every 5 min, https://bodega-api-immu.onrender.com and https://bodega-web-7r8o.onrender.com
+2026-12-06 00:43:42 UTC  check 1/12  OK
+2026-12-06 00:48:42 UTC  check 2/12  OK
+2026-12-06 00:53:42 UTC  check 3/12  OK
+2026-12-06 00:58:42 UTC  check 4/12  OK
+2026-12-06 01:03:42 UTC  check 5/12  OK
+2026-12-06 01:08:42 UTC  check 6/12  OK
+2026-12-06 01:13:42 UTC  check 7/12  OK
+2026-12-06 01:18:42 UTC  check 8/12  OK
+2026-12-06 01:23:42 UTC  check 9/12  OK
+2026-12-06 01:28:42 UTC  check 10/12  OK
+2026-12-06 01:33:42 UTC  check 11/12  OK
+2026-12-06 01:38:42 UTC  check 12/12  OK
+Availability 100.0% (12/12 checks); NFR-721 target 99.0%: met
