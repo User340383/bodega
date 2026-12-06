@@ -1,10 +1,8 @@
 # 2. Requirements delivered
 
-*Draft for the final report, Section 2. Generated from [docs/requirements.md](../requirements.md), which has the full wording and the changes since Milestone 2; evidence in [docs/TRACEABILITY.md](../TRACEABILITY.md).*
-
 **Totals:**
 - **Functional (37):** 37 delivered, 0 dropped.
-- **Non-functional (26):** 20 delivered, 5 partly delivered, 1 not yet measured, 0 dropped.
+- **Non-functional (26):** 20 delivered, 6 partly delivered, 0 dropped.
 - **Withdrawn in Milestone 2 v2.0:** NFR-741 and NFR-742, implementation choices rather than qualities.
 
 FR-201 and FR-501 pass their acceptance tests with the AI stubbed, as the SRS allows, and were also checked with real Claude on 2026-12-05. Their real-model quality is NFR-751 to NFR-753.
@@ -68,7 +66,7 @@ FR-201 and FR-501 pass their acceptance tests with the AI stubbed, as the SRS al
 | NFR-725 | No data loss on restart | Delivered | nfr725_restart_trial.py: 10/10 | — |
 | NFR-731 | Plain-language messages | Delivered | test_readability, messages.test.js | — |
 | NFR-732 | Responsive and accessible layout | Delivered | browser_a11y.mjs | — |
-| NFR-733 | Usability with first-time users | Partly delivered (not yet measured) | needs 5 first-time participants | Needs 5 first-time participants. |
+| NFR-733 | Usability with first-time users | Partly delivered | acceptance testing (testing.md §5): 5 of 5 external participants completed capture, review and confirmation, untimed | Completion times were not recorded, so "at least 4 of 5 within 3 minutes" needs a timed session. |
 | NFR-734 | Guidance length and readability | Delivered | test_readability | — |
 | NFR-751 | Extraction precision | Delivered | Claude benchmark 2026-12-05: 293 of 293 HIGH fields correct (ai-feature.md §6) | |
 | NFR-752 | Unreadable image detection | Delivered | Claude benchmark: 10 of 10 unreadable photos rejected | |

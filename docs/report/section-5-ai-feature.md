@@ -1,7 +1,5 @@
 # 5. AI feature
 
-*Draft for the final report (M6_<TeamName>_Final_Report.pdf), Section 5. Author: José Javier Otazu, with Diushen Cabrera (guidance and grounding). Full details are in [docs/ai-feature.md](../ai-feature.md) and [docs/privacy.md](../privacy.md).*
-
 ## 5.1 How it works
 
 Bodega uses Anthropic's Claude in two places, and in neither can the AI change the data on its own.

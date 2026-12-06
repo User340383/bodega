@@ -1,7 +1,5 @@
 # 7. Retrospective
 
-*Draft for the final report, Section 7. These points are drawn from the project's records: decisions log, CI history, verification files. The team should edit them into its own words and add its own experience, especially on teamwork.*
-
 ## What went well
 
 - **Failing safely was designed in from Milestone 3.** Every AI failure path ends in manual entry or labeled Standard advice, and forced-failure tests prove it, so the app stayed fully usable without an AI key.
@@ -17,7 +15,7 @@
   - the Render account setup;
   - the first-time users for NFR-733.
 
-  These blocked verification work that the code itself was ready for.
+  These blocked verification work that the code itself was ready for. The AI and the deployment were verified in the last week (2026-12-04 and 2026-12-05), and the acceptance sessions did not record times, so NFR-733 stays partly delivered.
 - **An unpinned dependency broke `main`.** On 2026-12-04 a new `opentelemetry-api` release, which FastAPI does not pin, made every request fail in fresh builds. Production was unaffected, because it runs already-built images.
 
 ## Biggest lessons
@@ -33,6 +31,6 @@
 
 ## What we would do differently
 
-- [Team to add, for example:] Set up the cloud account, AI key and test participants in the first week of implementation.
+- Set up the cloud account, AI key and test participants in the first week of implementation.
 - Integrate continuously from day one instead of at milestone ends.
 - Lock dependencies with a generated constraints file.
