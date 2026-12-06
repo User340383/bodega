@@ -92,7 +92,7 @@ the team decisions listed in `docs/INTEGRATION_DECISIONS.md`.
 | React + **Tailwind CSS** | Tailwind 4.3.5; components styled with Tailwind utilities (D-17 resolved) | V |
 | Data-visualization dashboard | Results dashboard with SVG chart and an exact-values table | V |
 | "Full Mermaid.js files committed to the GitHub repository" | `docs/architecture/*.mmd`, `docs/requirements/SRS.md`; render-checked in CI | V |
-| Target users: informal, cash-based merchants needing low-friction guidance | Single-owner access code; plain-language messages (NFR-731 tested) | V (the NFR-733 usability test is B) |
+| Target users: informal, cash-based merchants needing low-friction guidance | Single-owner access code; plain-language messages (NFR-731 tested) | V (the NFR-733 usability test is P: untimed acceptance testing done, timed test pending) |
 | Example advice "...grown 20% over 3 weeks, so please consider restocking by Friday" | Superseded. M2 FR-501/504 and M3 9.6 forbid unsupported claims, and calendar or weekday claims are not in the grounded evidence. | — |
 | Roles: Luis and José on backend; Diushen and Gabriel on frontend | Superseded by the M3 section 13 assignment (Gabriel data/lifecycle; José AI/ingestion; Diushen analysis; Luis architecture/DevOps) | — |
 | 10-minute presentation with all four speaking | Not a software requirement | — |
@@ -168,14 +168,14 @@ All timings follow the SRS 5 rule: at least 50 trials, the 95th percentile, and 
 | NFR-725 | V | `scripts/nfr725_restart_trial.py`: **10 of 10 SIGKILLs mid-confirmation, 0 lost and 0 partial** |
 | NFR-731 | V | `test_readability` and `messages.test.js`: every owner message ≤ 30 words, grade ≤ 8, with an action and no codes |
 | NFR-732 | V | Edge at 360/768/1280/1920: no overflow, text ≥ 16 px, targets ≥ 44 px, 0 axe WCAG 2.1 AA violations |
-| NFR-733 | **B** | Needs 5 first-time participants |
+| NFR-733 | P | Acceptance testing with 5 participants outside the team (`docs/testing.md` §5): all completed capture (3 text, 2 photo), review and confirmation with no functional errors; average satisfaction 4.4/5. **Not verified:** completion times were not recorded, so "at least 4 of 5 finish the 5-row text task without assistance in 3 minutes or less" needs a timed session |
 | NFR-734 | V | Displayed advice ≤ 150 words and grade ≤ 8 for any number of items: the items with the highest suggested stock that fit; AI wording over the limits is withheld. Tested in `test_readability`. |
 | NFR-751 | V | Claude Sonnet 5.5 on the SRS-sized synthetic set, 2026-12-05: **293 of 293 HIGH fields correct (100%, target ≥ 95%)**; text messages 157 of 157; slowest photo 11.3 s (`verification/ai-evaluation-2026-12-05.txt`). Harness tested in `test_benchmark_harness.py`. |
 | NFR-752 | V | Same run: **10 of 10 unreadable photos rejected with no rows** (target ≥ 9 of 10). |
 | NFR-753 | V | Claude Haiku 5.5, M2's 20 benchmark histories, 2026-12-05: **16 of 20 displayable (80%, target ≥ 80%) in two runs, 0 ungrounded displayed**. A first run at 75% failed on provider output (no tool call, or thinking used up the token cap); since then the adapter forces the `write_guidance` call on Haiku (`llm.py` `tool_choice_for`). The remaining misses are grounding rejections shown as Standard advice. Thin margin: see `ai-feature.md` §6.4. |
 | NFR-761 | P | Core workflow (sign-in, manual entry, capture → review → confirm, history, dashboard, delete-all) plus layout passes in **Chromium 131, Firefox 132, WebKit 18.2** and Android/iPhone emulation (`docs/verification/NFR-761-browser-engines.txt`). Edge (Chromium) on Windows runs the NFR-70x timings. **Branded Chrome/Safari/Firefox desktop releases and physical Android 10+/iOS 16+ devices were not tested.** |
 
-**20 V, 5 P, 1 B** (NFR-703 moved from V to P on 2026-11-28; NFR-716 moved from B to P on 2026-12-03; on 2026-12-04 NFR-711 moved from P to V and NFR-721 from B to P after the deployment; on 2026-12-05 NFR-751 and NFR-752 moved from B to V and NFR-753 from P to V after the Claude evaluation).
+**20 V, 6 P, 0 B** (NFR-703 moved from V to P on 2026-11-28; NFR-716 moved from B to P on 2026-12-03; on 2026-12-04 NFR-711 moved from P to V and NFR-721 from B to P after the deployment; on 2026-12-05 NFR-751 and NFR-752 moved from B to V and NFR-753 from P to V after the Claude evaluation; NFR-733 moved from B to P after the acceptance testing with 5 external participants, untimed).
 
 ## 3. Milestone 3 design conformance
 
