@@ -41,4 +41,24 @@ See Section 5. The harness, privacy steps and failure paths pass, and 20 of 20 f
 
 ## 4.5 Acceptance testing
 
-[To be completed from docs/testing.md §5 after the sessions: who took part (initials only), the five tasks, success per task, problems observed, and what the team changed afterwards.]
+Full results are in `docs/testing.md` §5.
+
+- **Who took part:** five non-technical people outside the team (P1–P5), above the minimum of three. They used different laptops and browsers: Brave on a Lenovo ThinkPad, Safari on a Mac, and Chrome on an Alienware, an HP and a Lenovo ThinkPad.
+- **Tasks and acceptance criteria:**
+
+| # | Task | Succeeds when |
+|---|---|---|
+| T1 | Sign in with the access code | Reaches the Capture page |
+| T2 | Record today's sales from a 5-line text (or a photo), check highlighted values and save | Rows confirmed and shown in History, within 5 minutes |
+| T3 | Type yesterday's sales by hand | Saved through **Enter manually** with the right date |
+| T4 | Find how much bread to stock next week | Reads Bread's suggested stock on Analysis |
+| T5 | Delete all sales data | Types DELETE and sees the number deleted |
+
+- **Results:**
+  - T1, T3, T4 and T5: 20 of 20 succeeded against their acceptance criteria.
+  - T2: 5 of 5 captures succeeded (3 from text, 2 from a photo) and were reviewed and confirmed. Times were not recorded, so T2's 5-minute limit, and NFR-733's 3-minute test, are not verified.
+  - No functional errors. Average satisfaction 4.4 out of 5 (two 5s, three 4s).
+- **Problems observed:**
+  - The access code was hard to remember and type; participants suggested email-and-password sign-in.
+  - Processing did not always feel smooth; participants asked for clearer loading and status feedback.
+- **What the team changed afterwards:** nothing in the application. Neither finding was a defect, so both are listed as future work (Section 8).

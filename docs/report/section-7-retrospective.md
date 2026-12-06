@@ -17,7 +17,7 @@
   - the Render account setup;
   - the first-time users for NFR-733.
 
-  These blocked verification work that the code itself was ready for.
+  These blocked verification work that the code itself was ready for. The AI and the deployment were verified in the last week (2026-12-04 and 2026-12-05), and the acceptance sessions did not record times, so NFR-733 stays partly delivered.
 - **An unpinned dependency broke `main`.** On 2026-12-04 a new `opentelemetry-api` release, which FastAPI does not pin, made every request fail in fresh builds. Production was unaffected, because it runs already-built images.
 
 ## Biggest lessons
