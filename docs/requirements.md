@@ -25,7 +25,7 @@ No functional requirement was dropped. Identifiers are never reused.
 | Group | Total | Delivered | Partly delivered | Not yet verified |
 |---|---|---|---|---|
 | Functional | 37 | 37 | 0 | 0 |
-| Non-functional | 26 | 20 | 5 | 1 |
+| Non-functional | 26 | 20 | 6 | 0 |
 
 Every functional requirement is implemented and tested. FR-201 and FR-501 pass their acceptance tests with a stand-in AI, as the SRS allows, and were also checked with real Claude on 2026-12-05. Their real-model quality is NFR-751 to NFR-753, all met on the benchmark set (see [ai-feature.md](ai-feature.md) §6). The reasons for each requirement not fully delivered are in [testing.md](testing.md) §6.
 
@@ -139,7 +139,7 @@ Wording is Milestone 2's unless the requirement was added later. Where a change 
 |---|---|---|---|---|
 | NFR-731 | Every validation, extraction-failure, timeout, and no-history message (FR-103, FR-205, FR-210, FR-211, FR-503, FR-505, FR-602) shall (a) state what failed, (b) state one action the owner can take, (c) contain no more than 30 words, (d) score at or below grade 8 on the Flesch-Kincaid readability scale, and (e) contain no error codes, stack traces, or AI provider names. | — | Delivered | test_readability, messages.test.js |
 | NFR-732 | The interface shall be fully usable at viewport widths from 360 to 1920 CSS pixels with no horizontal scrolling, body text of at least 16 CSS pixels, and touch targets of at least 44 × 44 CSS pixels. | — | Delivered | browser_a11y.mjs |
-| NFR-733 | In a usability test with 5 participants who have not used the system before, at least 4 shall complete the task “submit a 5-row text sales log, verify one highlighted value, and confirm the draft” without assistance in 3 minutes or less. | — | Not yet verified | needs 5 first-time participants |
+| NFR-733 | In a usability test with 5 participants who have not used the system before, at least 4 shall complete the task “submit a 5-row text sales log, verify one highlighted value, and confirm the draft” without assistance in 3 minutes or less. | — | Partly delivered | acceptance testing with 5 external participants ([testing.md](testing.md) §5): capture, review and confirmation completed without functional errors, untimed; the timed criterion is not yet measured |
 | NFR-734 | Displayed restocking guidance (FR-502) shall contain no more than 150 words and score at or below grade 8 on the Flesch-Kincaid readability scale; guidance exceeding these limits shall be withheld under the same rule as FR-504. | — | Delivered | test_readability |
 
 ### AI quality

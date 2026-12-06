@@ -114,12 +114,27 @@ Everything needs Docker Desktop and runs from the repository root.
 
 ## 5. Acceptance testing with people outside the team
 
-**Status: not yet done.** The Milestone 6 brief requires at least 3 people outside the team to complete the main scenarios on the live app. NFR-733 separately requires 5 first-time participants, of whom at least 4 must finish the text-capture task. The same sessions can cover both if 5 people take part.
+**Status: done with five participants outside the team; the timed NFR-733 criterion is still unverified.**
 
-**How to run a session (about 15 minutes per person):**
+The Milestone 6 brief requires at least 3 people outside the team to complete the main scenarios on the live app. Five took part. NFR-733 is a separate, timed usability requirement; §5.5 explains why these sessions do not verify it.
+
+### 5.1 Method
+
+Five real participants who are not members of the Bodega development team tested the deployed web application. They were non-technical users, so their sessions are a useful check of whether the app is approachable for its intended audience. They used different computers and web browsers (§5.2).
+
+- **Sign-in:** every participant signed in with the same authorized owner access code. The code is not recorded here.
+- **Scenarios:** participants worked through the scenarios T1–T5 below. These cover sign-in, sales capture, human review and confirmation, manual entry, sales history, the results dashboard, and deleting the data.
+- **Capture method:** three participants captured sales from text and two from a photograph.
+- **Outcome:** every participant completed their capture, reviewed the draft, and confirmed it through the human-in-the-loop review. Participants could open their sales history and completed the remaining scenarios.
+- **Errors:** no functional errors occurred. Participants reported some minor friction with sign-in and with how sales data processing felt (§5.6).
+- **Timing:** completion times were not recorded.
+
+**Session protocol** (about 15 minutes per person; also the protocol for the timed follow-up in §5.5):
 1. Give the participant the live URL and the access code, and a phone or laptop. Do not explain the app beforehand.
 2. Read each task aloud and do not help. Note the time, whether they succeeded against the acceptance criterion, and any problem they hit.
 3. Before the first session, open **Analysis** once so the free-plan services are awake. Before each new participant, use the delete-all action (task 5) or a fresh data set.
+
+**Scenarios** (unchanged from the test plan):
 
 | # | Task (read to the participant) | Succeeds when (acceptance criterion) |
 |---|---|---|
@@ -129,17 +144,111 @@ Everything needs Docker Desktop and runs from the repository root.
 | T4 | "Find out how much bread you should stock for the next week." | Reads Bread's suggested stock on Analysis; uses the provided 14-day history (AC-07, FR-406) |
 | T5 | "Delete all your sales data." | Types DELETE and sees the number of deleted records (AC-21) |
 
-**Results:** fill in one row per participant, and do not record names; use initials or P1–P5.
+### 5.2 Participants and results per task
 
-| Participant | Relationship to team | Device and browser | T1 | T2 (time) | T3 | T4 | T5 | Problems observed | What we changed afterwards |
-|---|---|---|---|---|---|---|---|---|---|
-| P1 | | | | | | | | | |
-| P2 | | | | | | | | | |
-| P3 | | | | | | | | | |
-| P4 | | | | | | | | | |
-| P5 | | | | | | | | | |
+Participants are identified as P1–P5 only. No names or other personal details are recorded.
 
-**Summary:** to be completed: how many succeeded per task, whether NFR-733 passes (4 of 5 on T2), and the changes made.
+| Participant | Device | Browser | T1 | T2* | T3 | T4 | T5 |
+|---|---|---|---|---|---|---|---|
+| P1 | Lenovo ThinkPad | Brave | Pass | Functional pass | Pass | Pass | Pass |
+| P2 | Mac | Safari | Pass | Functional pass | Pass | Pass | Pass |
+| P3 | Alienware | Chrome | Pass | Functional pass | Pass | Pass | Pass |
+| P4 | HP | Chrome | Pass | Functional pass | Pass | Pass | Pass |
+| P5 | Lenovo ThinkPad | Chrome | Pass | Functional pass | Pass | Pass | Pass |
+
+\* **T2 was assessed as a functional capture, not against its full criterion.**
+- **Text and photo capture:** T2 is written as a text task. Three participants did it with text and two captured sales from a photograph instead. The results do not record which participants used which method.
+- **What all five achieved:** every participant completed their capture workflow, checked the draft and confirmed it.
+- **What was not measured:** T2's criterion includes "done within 5 minutes", and completion times were not recorded. So T2 is reported as a functional pass, not as a pass against its full acceptance criterion.
+
+### 5.3 Aggregate results
+
+| Metric | Actual result |
+|---|---|
+| External participants | 5 |
+| Minimum required external participants | 3 |
+| Successful authentication (T1) | 5/5 (100%) |
+| Text-based sales capture | 3/3 (100%) |
+| Image-based sales capture | 2/2 (100%) |
+| Combined sales capture success (T2, functional) | 5/5 (100%) |
+| Successful human review and confirmation | 5/5 (100%) |
+| Successful T3 completion | 5/5 (100%) |
+| Successful T4 completion | 5/5 (100%) |
+| Successful T5 completion | 5/5 (100%) |
+| Functional errors encountered | 0 |
+| Average user satisfaction | 4.4/5 (88% of the maximum score) |
+
+**Functional results and formal criteria are reported separately.** The interactive results tracker used during the sessions reported:
+- independent passes: 20/25;
+- timed text capture success: 0/5 recorded;
+- NFR-733: pending.
+
+The tracker counted T2 as a formal pass only when a completion time was entered. No times were entered, so the five T2 outcomes stayed uncounted. They were not failures: all five captures succeeded functionally.
+
+The results are therefore:
+- **T1, T3, T4 and T5:** 20 of 20 outcomes succeeded against their acceptance criteria.
+- **T2:** 5 of 5 captures succeeded functionally. The timed part of T2's criterion was not measured.
+
+Not all 25 task criteria are formally verified: the five T2 time limits remain unmeasured.
+
+### 5.4 User satisfaction
+
+Each participant rated overall satisfaction and usability on a five-point scale. The results do not record which participant gave which rating.
+
+| Rating | Number of participants | Percentage |
+|---|---:|---:|
+| 5/5 | 2 | 40% |
+| 4/5 | 3 | 60% |
+| 3/5 | 0 | 0% |
+| 2/5 | 0 | 0% |
+| 1/5 | 0 | 0% |
+
+Average: (3 × 4 + 2 × 5) / 5 = **4.4/5**, 88% of the maximum score. Every participant rated the app at least 4 out of 5. This shows positive overall usability and satisfaction among these participants. With five people, the sample is too small to generalize.
+
+### 5.5 NFR-733 evaluation
+
+NFR-733 ([requirements.md](requirements.md)): "In a usability test with 5 participants who have not used the system before, at least 4 shall complete the task 'submit a 5-row text sales log, verify one highlighted value, and confirm the draft' without assistance in 3 minutes or less."
+
+| NFR-733 condition | Evidence from these sessions |
+|---|---|
+| 5 participants who have not used the system before | 5 participants outside the team took part; whether each was a first-time user is not recorded |
+| The 5-row text sales log task | 3 participants did text capture; 2 captured from a photograph |
+| Completed without assistance | All five completed their capture; the tracker's independent-pass count did not include T2 (§5.3) |
+| In 3 minutes or less, by at least 4 of 5 | Completion times were not recorded |
+
+**Status: Partly delivered; the timed criterion is not verified.**
+- **Demonstrated:** sales capture works for real users. All five captured, reviewed and confirmed their sales without functional errors.
+- **Met:** the Milestone 6 requirement for at least 3 external participants.
+- **Not verified:** the specific timed usability threshold.
+- **To close it:** a follow-up session using the protocol in §5.1. Five first-time participants each do the 5-row text task (T2) without help while the time is recorded. NFR-733 passes if at least 4 finish within 3 minutes.
+
+**Two different time limits.** NFR-733 sets 3 minutes; T2 in the scenario table allows 5 minutes. The follow-up must use 3 minutes to verify NFR-733.
+
+### 5.6 Participant feedback
+
+**What worked:**
+- Participants used the application successfully on different computers and browsers.
+- Both text-based and image-based sales capture worked correctly.
+- Sales drafts were generated, reviewed by the participants and confirmed.
+- Participants could open their sales history.
+- No functional errors occurred during the sessions.
+- Overall satisfaction and usability ratings were positive.
+
+**Areas for improvement** (reported across the sessions, not attributed to individual participants):
+- **Sign-in with the owner access code.** Participants found the access code hard to remember and type, especially as non-technical users. They suggested replacing or supplementing it with conventional email-and-password sign-in. This is a future enhancement, not a defect: sign-in worked for all five participants, and the current access-code design meets the existing authentication requirements (NFR-718).
+- **How sales data processing feels.** Both capture methods worked, but the experience did not always feel smooth. Participants suggested making processing more responsive. Possible directions are clearer loading feedback, clearer processing status indicators, and performance optimization. These are directions to investigate, not confirmed causes: no times were recorded, so no conclusion is drawn about processing speed against any requirement.
+
+**What the team changed afterwards:** nothing in the application. Neither finding showed a functional defect, so both are recorded as future development recommendations.
+
+### 5.7 Conclusion
+
+The acceptance testing showed Bodega's tested core workflows working for real users on the deployed application.
+- **Participation:** five external participants took part, above the minimum of three.
+- **Results:** each completed their sales capture, reviewed and confirmed the draft, and completed the remaining scenarios, with no functional errors.
+- **Satisfaction:** the average rating of 4.4 out of 5 shows positive overall usability.
+- **Improvements identified:** easier sign-in and a smoother sales data processing experience. These are recommendations for future development; they do not show that the current implementation fails its functional requirements.
+
+The functional acceptance testing succeeded. NFR-733's timed criterion remains unverified until a timed text-capture session is run (§5.5).
 
 ## 6. Final traceability matrix
 
@@ -153,7 +262,7 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 | NFR-703 | Passes locally with margin; not measured on the deployed system | Optional rerun against Render |
 | NFR-721 | Uptime is monitored hourly; no demo window has been measured with 5-minute checks yet | Run `availability_check.py` during each demo or grading window |
 | NFR-723 | Fields and content tested; 30-day log retention depends on the Render plan | Confirm Render's log retention for the plan, or ship logs elsewhere |
-| NFR-733 | Needs 5 first-time participants | §5 sessions |
+| NFR-733 | Five external participants completed the capture workflow without functional errors, untimed; 3 used text and 2 used photos (§5) | A timed session: 5 first-time participants, the 5-row text task without help, at least 4 within 3 minutes (§5.5) |
 | NFR-761 | Engines tested (Chromium, Firefox, WebKit, mobile emulation); branded browsers and physical devices not tested | Run the core journey on a physical Android and iPhone |
 
 **Matrix** (generated from [requirements.md](requirements.md) §3):
@@ -217,7 +326,7 @@ Every requirement, including those added since Milestone 2 (FR-216, FR-405, FR-4
 | NFR-725 | Delivered | nfr725_restart_trial.py: 10/10 |
 | NFR-731 | Delivered | test_readability, messages.test.js |
 | NFR-732 | Delivered | browser_a11y.mjs |
-| NFR-733 | Not yet verified | needs 5 first-time participants |
+| NFR-733 | Partly delivered | Acceptance testing (§5): 5/5 external participants completed capture, review and confirmation without functional errors, untimed (3 text, 2 photo). The timed criterion (at least 4 of 5 within 3 minutes on the text task) is not yet measured |
 | NFR-734 | Delivered | test_readability |
 | NFR-751 | Delivered | Claude benchmark 2026-12-05: 293 of 293 HIGH fields correct (ai-feature.md §6) |
 | NFR-752 | Delivered | Claude benchmark 2026-12-05: 10 of 10 unreadable photos rejected |
